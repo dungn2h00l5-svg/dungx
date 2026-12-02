@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>GrammarLens</title>
+    <link rel="stylesheet" href="welcome.css" />
+  </head>
+  <body>
+    <header class="hero">
+      <div class="hero-inner">
+        <img src="../../icons/icon128.png" alt="" class="hero-logo" />
+        <div class="hero-text">
+          <div class="check-pill">✓ GrammarLens</div>
+          <h1 data-i18n="wel_title"></h1>
+          <p data-i18n="wel_subtitle"></p>
+        </div>
+        <div class="lang-switch" role="group" aria-label="Language">
+          <button type="button" data-ui="vi">VI</button>
+          <button type="button" data-ui="en">EN</button>
+        </div>
+      </div>
+    </header>
+
+    <main>
+      <section class="steps">
+        <article class="step">
+          <div class="num">1</div>
+          <h3 data-i18n="wel_step1_title"></h3>
+          <p data-i18n="wel_step1_text"></p>
+          <div class="toolbar-demo" aria-hidden="true">
+            <span class="url"></span>
+            <span class="tb-icon puzzle">
+              <svg viewBox="0 0 24 24"><path d="M20.5 11H19V7a2 2 0 0 0-2-2h-4V3.5a2.5 2.5 0 0 0-5 0V5H4a2 2 0 0 0-2 2v3.8h1.5a2.7 2.7 0 0 1 0 5.4H2V20a2 2 0 0 0 2 2h3.8v-1.5a2.7 2.7 0 0 1 5.4 0V22H17a2 2 0 0 0 2-2v-4h1.5a2.5 2.5 0 0 0 0-5z" /></svg>
+            </span>
+            <span class="tb-arrow">→</span>
+            <span class="tb-icon pin">
+              <svg viewBox="0 0 24 24"><path d="M16 3l5 5-3 1-4 4 1 5-2 2-4-4-5 5-1-1 5-5-4-4 2-2 5 1 4-4z" /></svg>
+            </span>
+            <img src="../../icons/icon32.png" alt="" class="tb-logo" />
+          </div>
+        </article>
+        <article class="step">
+          <div class="num">2</div>
+          <h3 data-i18n="wel_step2_title"></h3>
+          <p data-i18n="wel_step2_text"></p>
+          <a class="btn" href="#demo">↓</a>
+        </article>
+        <article class="step">
+          <div class="num">3</div>
+          <h3 data-i18n="wel_step3_title"></h3>
+          <p data-i18n="wel_step3_text"></p>
+          <button type="button" class="btn primary" id="openSettings" data-i18n="wel_openSettings"></button>
+        </article>
+      </section>
+
+      <section class="demo" id="demo">
+        <h2 data-i18n="wel_step2_title"></h2>
+        <p class="muted" data-i18n="wel_step2_text"></p>
+
+        <label class="field-label" for="demoTextarea" data-i18n="wel_textareaLabel"></label>
+        <textarea id="demoTextarea" rows="4" data-gl-autocheck spellcheck="false">Thank you for you help yesterday. I has finished the report and send it to the managment team. Please let me know if their is any problem.</textarea>
+
+        <label class="field-label" data-i18n="wel_ceLabel"></label>
+        <div class="editor" id="demoEditor" contenteditable="true" spellcheck="false" data-gl-autocheck>
+          <p><b>Subject:</b> Q3 plan</p>
+          <p>our marketing plan focus on young customer . We will recieve the budget next week,and the the campaign start in May.</p>
+          <p>Chúng tôi cần sử lý dữ liệu và chia sẽ báo cáo  với cả nhóm .</p>
+        </div>
+
+        <div class="legend">
+          <span class="legend-title" data-i18n="wel_legend"></span>
+          <span class="chip"><i class="dot spelling"></i><span data-i18n="kind_spelling"></span></span>
+          <span class="chip"><i class="dot grammar"></i><span data-i18n="kind_grammar"></span></span>
+          <span class="chip"><i class="dot style"></i><span data-i18n="kind_style"></span></span>
+        </div>
+        <p class="note" data-i18n="wel_noteVi"></p>
+      </section>
+    </main>
+
+    <footer><span data-i18n="popup_poweredBy"></span> · <a href="https://languagetool.org/http-api/" target="_blank" rel="noopener">languagetool.org</a></footer>
+
+    <script src="../shared/settings.js"></script>
+    <script src="../shared/i18n.js"></script>
+    <script src="../shared/matches.js"></script>
+    <script src="../shared/issue-ui.js"></script>
+    <script src="../content/textmap.js"></script>
+    <script src="../content/overlay.js"></script>
+    <script src="../content/content.js"></script>
+    <script src="welcome.js"></script>
+  </body>
+</html>

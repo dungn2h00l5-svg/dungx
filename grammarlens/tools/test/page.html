@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>GrammarLens test page</title>
+<style>
+  body { font: 16px/1.5 Georgia, serif; margin: 40px; background: #fafafa; }
+  textarea, .ce { display: block; width: 560px; font: 16px/1.6 Arial, sans-serif; padding: 10px; border: 1px solid #bbb; border-radius: 6px; margin-bottom: 24px; background: #fff; }
+  textarea { height: 110px; }
+  .ce { min-height: 90px; }
+  .scroller { height: 160px; overflow: auto; border: 1px dashed #999; width: 600px; }
+  .tall { height: 300px; }
+</style>
+</head>
+<body>
+  <h1>GrammarLens test page</h1>
+  <textarea id="ta"></textarea>
+  <div id="ce" class="ce" contenteditable="true"></div>
+  <textarea id="off" data-grammarlens="off">this field is excluded teh</textarea>
+  <div class="scroller"><div class="tall"></div><textarea id="inner">Ths textarea is inside a scroll box.</textarea><div class="tall"></div></div>
+</body>
+</html>

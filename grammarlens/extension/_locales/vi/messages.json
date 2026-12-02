@@ -1,0 +1,8 @@
+{
+  "extName": {
+    "message": "GrammarLens – Kiểm tra ngữ pháp & chính tả"
+  },
+  "extDescription": {
+    "message": "Kiểm tra chính tả, ngữ pháp và văn phong ngay khi bạn gõ ở mọi ô văn bản. Dùng API LanguageTool, kèm quy tắc tiếng Việt cơ bản."
+  }
+}

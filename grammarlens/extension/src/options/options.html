@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>GrammarLens</title>
+    <link rel="stylesheet" href="options.css" />
+  </head>
+  <body>
+    <header class="hero">
+      <img src="../../icons/icon128.png" alt="" class="hero-logo" />
+      <div>
+        <h1 data-i18n="opt_title"></h1>
+        <p class="muted" data-i18n="opt_shortcut"></p>
+      </div>
+      <div class="toast" id="toast" data-i18n="opt_saved"></div>
+    </header>
+
+    <main>
+      <nav class="side">
+        <a href="#general" data-i18n="opt_general"></a>
+        <a href="#language" data-i18n="opt_language"></a>
+        <a href="#server" data-i18n="opt_server"></a>
+        <a href="#dictionary" data-i18n="opt_dictionary"></a>
+        <a href="#rules" data-i18n="opt_rules"></a>
+        <a href="#sites" data-i18n="opt_sites"></a>
+        <a href="#privacy" data-i18n="opt_privacy"></a>
+      </nav>
+
+      <div class="content">
+        <section id="general" class="card">
+          <h2 data-i18n="opt_general"></h2>
+          <label class="row"><span data-i18n="opt_enabled"></span><input type="checkbox" class="switch" data-key="enabled" /></label>
+          <label class="row"><span data-i18n="opt_autoCheck"></span><input type="checkbox" class="switch" data-key="autoCheck" /></label>
+          <label class="row"><span data-i18n="opt_showBadge"></span><input type="checkbox" class="switch" data-key="showBadge" /></label>
+          <label class="row"><span data-i18n="opt_checkCE"></span><input type="checkbox" class="switch" data-key="checkContentEditable" /></label>
+          <label class="row"><span data-i18n="opt_picky"></span><input type="checkbox" class="switch" data-key="picky" /></label>
+          <label class="row">
+            <span data-i18n="opt_uiLanguage"></span>
+            <select data-key="uiLanguage">
+              <option value="vi">Tiếng Việt</option>
+              <option value="en">English</option>
+              <option value="auto" data-i18n="opt_uiAuto"></option>
+            </select>
+          </label>
+        </section>
+
+        <section id="language" class="card">
+          <h2 data-i18n="opt_language"></h2>
+          <label class="row stack">
+            <span data-i18n="opt_textLanguage"></span>
+            <select id="textLanguage" data-key="language"></select>
+            <small class="muted" data-i18n="opt_textLanguageHint"></small>
+          </label>
+          <div class="row stack">
+            <span data-i18n="opt_variants"></span>
+            <div class="grid">
+              <label><small data-i18n="opt_english"></small>
+                <select data-variant="en">
+                  <option value="en-US">English (US)</option>
+                  <option value="en-GB">English (GB)</option>
+                  <option value="en-AU">English (Australia)</option>
+                  <option value="en-CA">English (Canada)</option>
+                  <option value="en-NZ">English (New Zealand)</option>
+                  <option value="en-ZA">English (South Africa)</option>
+                </select>
+              </label>
+              <label><small data-i18n="opt_german"></small>
+                <select data-variant="de">
+                  <option value="de-DE">Deutsch (Deutschland)</option>
+                  <option value="de-AT">Deutsch (Österreich)</option>
+                  <option value="de-CH">Deutsch (Schweiz)</option>
+                </select>
+              </label>
+              <label><small data-i18n="opt_portuguese"></small>
+                <select data-variant="pt">
+                  <option value="pt-BR">Português (Brasil)</option>
+                  <option value="pt-PT">Português (Portugal)</option>
+                  <option value="pt-AO">Português (Angola)</option>
+                  <option value="pt-MZ">Português (Moçambique)</option>
+                </select>
+              </label>
+              <label><small data-i18n="opt_catalan"></small>
+                <select data-variant="ca">
+                  <option value="ca-ES">Català</option>
+                  <option value="ca-ES-valencia">Català (Valencià)</option>
+                </select>
+              </label>
+            </div>
+          </div>
+          <label class="row stack">
+            <span data-i18n="opt_motherTongue"></span>
+            <select id="motherTongue" data-key="motherTongue"></select>
+          </label>
+        </section>
+
+        <section id="server" class="card">
+          <h2 data-i18n="opt_server"></h2>
+          <label class="radio">
+            <input type="radio" name="server" value="public" />
+            <span><b data-i18n="opt_server_public"></b><small class="muted" data-i18n="opt_server_public_hint"></small></span>
+          </label>
+          <label class="radio">
+            <input type="radio" name="server" value="premium" />
+            <span><b data-i18n="opt_server_premium"></b><small class="muted" data-i18n="opt_server_premium_hint"></small></span>
+          </label>
+          <div class="sub" data-for="premium">
+            <label><small data-i18n="opt_username"></small><input type="text" data-key="premiumUsername" autocomplete="off" spellcheck="false" /></label>
+            <label><small data-i18n="opt_apiKey"></small><input type="password" data-key="premiumApiKey" autocomplete="off" spellcheck="false" /></label>
+          </div>
+          <label class="radio">
+            <input type="radio" name="server" value="custom" />
+            <span><b data-i18n="opt_server_custom"></b><small class="muted" data-i18n="opt_server_custom_hint"></small></span>
+          </label>
+          <div class="sub" data-for="custom">
+            <label><small data-i18n="opt_serverUrl"></small><input type="url" data-key="customServerUrl" spellcheck="false" placeholder="http://localhost:8081" /></label>
+          </div>
+          <label class="radio">
+            <input type="radio" name="server" value="offline" />
+            <span><b data-i18n="opt_server_offline"></b><small class="muted" data-i18n="opt_server_offline_hint"></small></span>
+          </label>
+          <div class="test-row">
+            <button type="button" class="btn" id="testServer" data-i18n="opt_testServer"></button>
+            <span id="testResult" class="muted"></span>
+          </div>
+        </section>
+
+        <section id="dictionary" class="card">
+          <h2 data-i18n="opt_dictionary"></h2>
+          <p class="muted" data-i18n="opt_dictionaryHint"></p>
+          <form class="add-form" id="addWordForm">
+            <input type="text" id="newWord" data-i18n-placeholder="opt_wordPlaceholder" spellcheck="false" />
+            <button class="btn primary" type="submit" data-i18n="opt_addWord"></button>
+            <button class="btn ghost" type="button" id="clearWords" data-i18n="opt_clearAll"></button>
+          </form>
+          <ul class="chips" id="wordList"></ul>
+        </section>
+
+        <section id="rules" class="card">
+          <h2 data-i18n="opt_rules"></h2>
+          <p class="muted" data-i18n="opt_rulesHint"></p>
+          <ul class="list" id="ruleList"></ul>
+        </section>
+
+        <section id="sites" class="card">
+          <h2 data-i18n="opt_sites"></h2>
+          <p class="muted" data-i18n="opt_sitesHint"></p>
+          <form class="add-form" id="addSiteForm">
+            <input type="text" id="newSite" data-i18n-placeholder="opt_sitePlaceholder" spellcheck="false" />
+            <button class="btn primary" type="submit" data-i18n="opt_addWord"></button>
+          </form>
+          <ul class="list" id="siteList"></ul>
+        </section>
+
+        <section id="privacy" class="card">
+          <h2 data-i18n="opt_privacy"></h2>
+          <p data-i18n="opt_privacyText"></p>
+          <h2 data-i18n="opt_about"></h2>
+          <p data-i18n="opt_aboutText"></p>
+          <p class="muted">GrammarLens <span id="version"></span> · <a href="https://languagetool.org/http-api/" target="_blank" rel="noopener">LanguageTool HTTP API</a></p>
+        </section>
+      </div>
+    </main>
+
+    <script src="../shared/settings.js"></script>
+    <script src="../shared/i18n.js"></script>
+    <script src="../shared/matches.js"></script>
+    <script src="../shared/issue-ui.js"></script>
+    <script src="options.js"></script>
+  </body>
+</html>

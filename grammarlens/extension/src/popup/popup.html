@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>GrammarLens</title>
+    <link rel="stylesheet" href="popup.css" />
+  </head>
+  <body>
+    <header class="top">
+      <img src="../../icons/icon48.png" class="logo" alt="" />
+      <div class="brand">GrammarLens</div>
+      <button id="openOptions" class="icon-btn" type="button" data-i18n-title="popup_settings">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path
+            d="M12 15.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zm7.4-2.5c.04-.33.06-.66.06-1s-.02-.67-.06-1l2.1-1.65a.5.5 0 0 0 .12-.64l-2-3.46a.5.5 0 0 0-.6-.22l-2.49 1a7.3 7.3 0 0 0-1.73-1l-.38-2.65A.5.5 0 0 0 13.9 2h-4a.5.5 0 0 0-.5.42l-.37 2.65c-.63.26-1.2.6-1.73 1l-2.5-1a.5.5 0 0 0-.6.22l-2 3.46a.5.5 0 0 0 .12.64L4.43 11c-.04.33-.07.66-.07 1s.03.67.07 1l-2.11 1.65a.5.5 0 0 0-.12.64l2 3.46c.12.22.39.3.6.22l2.5-1c.52.4 1.1.74 1.73 1l.37 2.65c.04.24.25.42.5.42h4c.25 0 .46-.18.5-.42l.37-2.65c.63-.26 1.2-.6 1.73-1l2.49 1c.22.08.48 0 .6-.22l2-3.46a.5.5 0 0 0-.12-.64L19.4 13z"
+          />
+        </svg>
+      </button>
+    </header>
+
+    <section class="card toggles">
+      <label class="row">
+        <span class="row-text">
+          <span class="label" data-i18n="popup_enabled"></span>
+          <span class="hint" data-i18n="popup_enabledHint"></span>
+        </span>
+        <input type="checkbox" id="enabled" class="switch" />
+      </label>
+      <label class="row" id="siteRow">
+        <span class="row-text">
+          <span class="label" data-i18n="popup_site"></span>
+          <span class="hint" id="siteName"></span>
+        </span>
+        <input type="checkbox" id="siteEnabled" class="switch" />
+      </label>
+      <div class="row">
+        <span class="label" data-i18n="popup_language"></span>
+        <select id="language"></select>
+      </div>
+    </section>
+
+    <section class="card quick">
+      <div class="section-title" data-i18n="popup_quickCheck"></div>
+      <textarea id="quickText" spellcheck="false" data-i18n-placeholder="popup_placeholder"></textarea>
+      <div class="quick-actions">
+        <button id="checkBtn" class="btn primary" type="button" data-i18n="popup_check"></button>
+        <button id="copyBtn" class="btn" type="button" data-i18n="popup_copy"></button>
+        <button id="clearBtn" class="btn ghost" type="button" data-i18n="popup_clear"></button>
+        <span id="quickStatus" class="status"></span>
+      </div>
+      <div id="results" class="results" aria-live="polite"></div>
+    </section>
+
+    <footer>
+      <span data-i18n="popup_poweredBy"></span>
+      <span>·</span>
+      <a href="#" id="guideLink" data-i18n="popup_guide"></a>
+    </footer>
+
+    <script src="../shared/settings.js"></script>
+    <script src="../shared/i18n.js"></script>
+    <script src="../shared/matches.js"></script>
+    <script src="../shared/issue-ui.js"></script>
+    <script src="popup.js"></script>
+  </body>
+</html>

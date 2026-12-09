@@ -3,6 +3,6 @@
     "message": "GrammarLens – Grammar & Spell Checker"
   },
   "extDescription": {
-    "message": "Checks spelling, grammar and style as you type in any text box. Powered by the LanguageTool API, with basic Vietnamese rules."
+    "message": "Checks spelling, grammar and style as you type in any text box. Built-in offline engine for English and Vietnamese; LanguageTool optional for other languages."
   }
 }

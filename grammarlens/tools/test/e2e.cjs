@@ -1,5 +1,5 @@
 // End-to-end test: loads the unpacked extension in Chromium and exercises it.
-// Usage: node tools/test/e2e.cjs            (needs internet for the LanguageTool API)
+// Usage: node tools/test/e2e.cjs            (works offline: the built-in engine is the default)
 //        SHOTS=dir node tools/test/e2e.cjs  (also save screenshots)
 const path = require('path');
 const fs = require('fs');
@@ -66,6 +66,22 @@ function serve() {
     await welcome.waitForTimeout(1200);
     await shot(welcome, '01-welcome');
   }
+
+  console.log('\n[1b] built-in engine is the default, old LanguageTool default is migrated');
+  const eng = await sw.evaluate(async () => {
+    const s = await GL.settings.get();
+    const res = await GL.api.check('I has a apple. Tôi cần sử lý việc này.', s);
+    await chrome.storage.local.set({ settings: { server: 'public', dictionary: ['abc'] } }); // settings saved by v1.0
+    const migrated = await GL.settings.get();
+    await chrome.storage.local.set({ settings: { server: 'custom', customServerUrl: 'http://localhost:8081' } });
+    const kept = await GL.settings.get();
+    await chrome.storage.local.remove('settings');
+    return { server: s.server, source: res.source, n: res.matches.length, lang: res.language.name, migrated: migrated.server, dict: migrated.dictionary, kept: kept.server };
+  });
+  ok(eng.server === 'offline', 'default checker = built-in engine (' + eng.server + ')');
+  ok(eng.source === 'local' && eng.n >= 3, `engine checks locally (${eng.n} issues, ${eng.lang})`);
+  ok(eng.migrated === 'offline' && eng.dict[0] === 'abc', 'v1 settings with the public API move to the engine, other settings kept');
+  ok(eng.kept === 'custom', 'a deliberately chosen own server is kept');
 
   console.log('\n[2] textarea on a normal web page');
   const page = await ctx.newPage();
@@ -203,12 +219,12 @@ function serve() {
   await b3.click();
   await p3.waitForSelector('.gl-panel .gl-issue', { timeout: 3000 }).catch(() => {});
   const texts = await p3.locator('.gl-panel .gl-issue mark').allTextContents();
-  ok(texts.includes('teh') && texts.includes('the the') && texts.includes('sử lý'), 'local rules found: ' + JSON.stringify(texts));
+  ok(texts.includes('teh') && texts.some((x) => /^the( the)?$/.test(x)) && texts.includes('sử lý'), 'built-in engine used as fallback: ' + JSON.stringify(texts));
   await p3.waitForTimeout(300);
   await shot(p3, '06-offline');
 
   console.log('\n[9] site toggle');
-  await setSettings({ server: 'public', disabledSites: ['127.0.0.1'] });
+  await setSettings({ server: 'offline', disabledSites: ['127.0.0.1'] });
   await p3.waitForTimeout(500);
   ok((await p3.locator('.gl-u').count()) === 0, 'disabling the site removes underlines');
   await setSettings({ disabledSites: [] });

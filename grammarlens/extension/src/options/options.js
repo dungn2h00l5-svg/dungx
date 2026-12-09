@@ -57,7 +57,10 @@
   document.querySelectorAll('input[name="server"]').forEach((r) =>
     r.addEventListener('change', () => {
       $('testResult').textContent = '';
-      save({ server: r.value }).then(fillFields);
+      save({ server: r.value }).then(() => {
+        fillFields();
+        loadLanguages(); // the built-in engine and LanguageTool know different languages
+      });
     })
   );
 
@@ -69,11 +72,14 @@
     GL.issueUI.fillLanguageSelect($('textLanguage'), languages, settings.language, { auto: true, vi: true });
     GL.issueUI.fillLanguageSelect($('motherTongue'), languages, settings.motherTongue, { none: true });
   }
+  function loadLanguages() {
+    chrome.runtime.sendMessage({ type: 'languages' }).then((list) => {
+      languages = list || [];
+      fillLanguages();
+    });
+  }
   fillLanguages();
-  chrome.runtime.sendMessage({ type: 'languages' }).then((list) => {
-    languages = list || [];
-    fillLanguages();
-  });
+  loadLanguages();
 
   /* ---------- server test ---------- */
   $('testServer').addEventListener('click', async () => {

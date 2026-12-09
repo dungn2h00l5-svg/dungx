@@ -97,6 +97,10 @@
         <section id="server" class="card">
           <h2 data-i18n="opt_server"></h2>
           <label class="radio">
+            <input type="radio" name="server" value="offline" />
+            <span><b data-i18n="opt_server_offline"></b><small class="muted" data-i18n="opt_server_offline_hint"></small></span>
+          </label>
+          <label class="radio">
             <input type="radio" name="server" value="public" />
             <span><b data-i18n="opt_server_public"></b><small class="muted" data-i18n="opt_server_public_hint"></small></span>
           </label>
@@ -115,10 +119,6 @@
           <div class="sub" data-for="custom">
             <label><small data-i18n="opt_serverUrl"></small><input type="url" data-key="customServerUrl" spellcheck="false" placeholder="http://localhost:8081" /></label>
           </div>
-          <label class="radio">
-            <input type="radio" name="server" value="offline" />
-            <span><b data-i18n="opt_server_offline"></b><small class="muted" data-i18n="opt_server_offline_hint"></small></span>
-          </label>
           <div class="test-row">
             <button type="button" class="btn" id="testServer" data-i18n="opt_testServer"></button>
             <span id="testResult" class="muted"></span>
@@ -157,7 +157,7 @@
           <p data-i18n="opt_privacyText"></p>
           <h2 data-i18n="opt_about"></h2>
           <p data-i18n="opt_aboutText"></p>
-          <p class="muted">GrammarLens <span id="version"></span> · <a href="https://languagetool.org/http-api/" target="_blank" rel="noopener">LanguageTool HTTP API</a></p>
+          <p class="muted">GrammarLens <span id="version"></span></p>
         </section>
       </div>
     </main>

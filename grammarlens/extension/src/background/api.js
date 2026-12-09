@@ -1,6 +1,11 @@
 /*
- * GrammarLens – LanguageTool HTTP API client (runs in the background worker).
- * Docs: https://languagetool.org/http-api/
+ * GrammarLens – checking service (runs in the background worker).
+ *
+ * Default ("offline" setting): the built-in GrammarLens engine (src/engine/), which runs
+ * entirely inside the extension – no network, no account, English + Vietnamese.
+ * Optional: a LanguageTool server (public / premium / own server) for other languages;
+ * Vietnamese paragraphs and any failed request still go through the built-in engine.
+ * LanguageTool docs: https://languagetool.org/http-api/
  */
 (function (root) {
   'use strict';
@@ -132,14 +137,39 @@
 
   /* ---------------- splitting text into chunks ---------------- */
 
+  /* ---------------- built-in engine ---------------- */
+  const ENGINE = root.GLEngine;
+
+  /** Map the "text language" setting to what the engine understands. */
+  function engineLanguage(code) {
+    const c = String(code || 'auto').toLowerCase();
+    if (c === 'vi' || c.startsWith('vi-')) return 'vi';
+    if (c === 'en' || c.startsWith('en-')) return 'en';
+    return 'auto';
+  }
+
+  function runEngine(str, s, langCode) {
+    return ENGINE.check(str, {
+      language: engineLanguage(langCode),
+      uiLang: GL.i18n.lang === 'en' ? 'en' : 'vi',
+      dictionary: s.dictionary || [],
+      picky: !!s.picky,
+    });
+  }
+
+  function isVietnamese(str) {
+    const d = ENGINE.detect(str);
+    return d === 'vi' || d === 'vi-plain';
+  }
+
   /**
-   * Split text into chunks that are either Vietnamese (checked locally) or not
-   * (sent to LanguageTool), each small enough for the server limit.
+   * LanguageTool mode only: split text into chunks that are either Vietnamese
+   * (checked by the built-in engine) or not (sent to LanguageTool), each small
+   * enough for the server limit.
    */
   function planChunks(text, s) {
     const limit = maxBytes(s);
     const forceVi = s.language === 'vi';
-    const offline = s.server === 'offline';
     const paragraphs = [];
     let start = 0;
     for (let i = 0; i <= text.length; i++) {
@@ -152,8 +182,7 @@
     for (const p of paragraphs) {
       const str = text.slice(p.start, p.end);
       if (!str.trim()) continue;
-      const vi = forceVi || GL.localRules.isVietnamese(str);
-      const type = vi ? 'vi' : offline ? 'local' : 'remote';
+      const type = forceVi || isVietnamese(str) ? 'vi' : 'remote';
       if (type === 'remote' && bytes(str) > limit) {
         // A single huge paragraph: cut at whitespace roughly every limit/3 characters.
         const step = Math.floor(limit / 3);
@@ -175,7 +204,7 @@
     const chunks = [];
     for (const piece of pieces) {
       const last = chunks[chunks.length - 1];
-      if (last && last.type === piece.type && bytes(text.slice(last.start, piece.end)) <= limit) {
+      if (last && last.type === piece.type && (piece.type === 'vi' || bytes(text.slice(last.start, piece.end)) <= limit)) {
         last.end = piece.end;
       } else {
         chunks.push(Object.assign({}, piece));
@@ -186,6 +215,19 @@
 
   async function check(text, s, opts) {
     opts = opts || {};
+    const langCode = opts.language || s.language;
+
+    if (s.server === 'offline') {
+      const res = runEngine(text, s, langCode);
+      return {
+        ok: true,
+        matches: GL.matches.sort(res.matches.map((m) => GL.matches.normalize(m, text, 0, 'local'))),
+        language: { code: res.language.code, name: res.language.name },
+        source: 'local',
+        warning: '',
+      };
+    }
+
     const chunks = planChunks(text, s);
     const matches = [];
     let language = null;
@@ -197,12 +239,7 @@
       const str = text.slice(c.start, c.end);
       if (c.type === 'vi') {
         hasVi = true;
-        for (const m of GL.localRules.check(str, { vietnamese: true })) matches.push(GL.matches.normalize(m, text, c.start, 'local'));
-        continue;
-      }
-      if (c.type === 'local') {
-        usedLocal = true;
-        for (const m of GL.localRules.check(str, { vietnamese: false })) matches.push(GL.matches.normalize(m, text, c.start, 'local'));
+        for (const m of runEngine(str, s, 'vi').matches) matches.push(GL.matches.normalize(m, text, c.start, 'local'));
         continue;
       }
       try {
@@ -213,14 +250,17 @@
           matches.push(GL.matches.normalize(m, text, c.start, 'remote'));
         }
       } catch (e) {
+        // Server unreachable or refused: fall back to the built-in engine for this chunk.
         warning = e.message || String(e);
         usedLocal = true;
-        for (const m of GL.localRules.check(str, { vietnamese: false })) matches.push(GL.matches.normalize(m, text, c.start, 'local'));
+        const res = runEngine(str, s, langCode);
+        if (!language && res.language.name) language = { code: res.language.code, name: res.language.name };
+        for (const m of res.matches) matches.push(GL.matches.normalize(m, text, c.start, 'local'));
       }
     }
 
     let langName = language ? language.name : '';
-    if (hasVi) langName = langName ? GL.i18n.t('lang_mixed', langName) : GL.i18n.t('lang_viDetected');
+    if (hasVi) langName = langName && !/việt|vietnam/i.test(langName) ? GL.i18n.t('lang_mixed', langName) : GL.i18n.t('lang_viDetected');
     return {
       ok: true,
       matches: GL.matches.sort(matches),
@@ -231,7 +271,10 @@
   }
 
   async function test(s) {
-    if (s.server === 'offline') return { ok: true, info: GL.i18n.t('opt_server_offline') };
+    if (s.server === 'offline') {
+      ENGINE.warmUp();
+      return { ok: true, info: GL.i18n.t('engine_info', ENGINE.version) };
+    }
     try {
       const res = await request('This is an test.', s, 'en-US', false);
       const sw = res.software || {};
@@ -241,8 +284,12 @@
     }
   }
 
+  const ENGINE_LANGUAGES = [{ name: 'English', code: 'en', longCode: 'en' }];
+
   async function languages(s) {
-    const base = s.server === 'offline' ? PUBLIC_URL : baseUrl(s);
+    // The built-in engine needs no network: it knows English and Vietnamese.
+    if (s.server === 'offline') return ENGINE_LANGUAGES;
+    const base = baseUrl(s);
     const stored = (await chrome.storage.local.get('languagesCache')).languagesCache;
     if (stored && stored.base === base && Date.now() - stored.time < 86400000 && stored.list.length) return stored.list;
     try {
@@ -259,5 +306,5 @@
     return FALLBACK_LANGUAGES;
   }
 
-  GL.api = { check, test, languages, planChunks, baseUrl };
+  GL.api = { check, test, languages, planChunks, baseUrl, engineLanguage };
 })(globalThis);

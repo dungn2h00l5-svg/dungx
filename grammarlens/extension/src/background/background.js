@@ -1,12 +1,26 @@
 /*
  * GrammarLens – background service worker.
- * - talks to the LanguageTool API for content scripts / popup
+ * - checks text for content scripts / popup with the built-in engine
+ *   (or an optional LanguageTool server)
  * - context menu, toolbar badge, welcome page
  */
 /* global importScripts */
 if (typeof importScripts === 'function') {
   // Chrome (service worker). Firefox loads these files via manifest "background.scripts".
-  importScripts('../shared/settings.js', '../shared/i18n.js', '../shared/matches.js', 'local-rules.js', 'api.js');
+  importScripts(
+    '../shared/settings.js',
+    '../shared/i18n.js',
+    '../shared/matches.js',
+    '../engine/data/en.js',
+    '../engine/data/vi.js',
+    '../engine/src/core.js',
+    '../engine/src/en-spell.js',
+    '../engine/src/en-grammar.js',
+    '../engine/src/vi.js',
+    '../engine/src/common.js',
+    '../engine/src/engine.js',
+    'api.js'
+  );
 }
 
 (function () {

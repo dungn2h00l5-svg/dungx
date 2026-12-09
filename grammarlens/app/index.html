@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>GrammarLens – Kiểm tra chính tả & ngữ pháp</title>
+    <link rel="icon" href="icon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="app.css" />
+  </head>
+  <body>
+    <header class="top">
+      <div class="brand">
+        <img src="icon.svg" alt="" width="30" height="30" />
+        <div>
+          <strong>GrammarLens</strong>
+          <span class="tag" data-t="offline">Ngoại tuyến · không gửi dữ liệu đi đâu</span>
+        </div>
+      </div>
+      <div class="controls">
+        <label class="select">
+          <span data-t="lang">Ngôn ngữ</span>
+          <select id="lang">
+            <option value="auto" data-t="auto">Tự nhận diện</option>
+            <option value="vi">Tiếng Việt</option>
+            <option value="en">English</option>
+          </select>
+        </label>
+        <label class="check"><input type="checkbox" id="picky" /> <span data-t="picky">Soát kỹ</span></label>
+        <button class="ghost" id="uiLang" title="English / Tiếng Việt">EN</button>
+      </div>
+    </header>
+
+    <main class="layout">
+      <section class="editor-card">
+        <div class="toolbar">
+          <button id="openBtn" data-t="open" title="">Mở file .txt</button>
+          <input type="file" id="fileInput" accept=".txt,.md,text/plain" hidden />
+          <button id="saveBtn" data-t="save">Tải về</button>
+          <button id="copyBtn" data-t="copy">Sao chép</button>
+          <button id="sampleBtn" data-t="sample">Văn bản mẫu</button>
+          <button id="clearBtn" class="danger" data-t="clear">Xoá</button>
+          <span class="status" id="status" aria-live="polite"></span>
+        </div>
+        <div class="editor" id="editorWrap">
+          <div class="backdrop" id="backdrop" aria-hidden="true"></div>
+          <textarea id="text" spellcheck="false" autocomplete="off" autocapitalize="off" data-tp="placeholder"
+            placeholder="Gõ hoặc dán văn bản tiếng Việt / tiếng Anh vào đây…"></textarea>
+        </div>
+        <footer class="stats" id="stats"></footer>
+      </section>
+
+      <aside class="side">
+        <div class="summary">
+          <div class="score" id="score"><b>–</b><span data-t="issues">lỗi</span></div>
+          <div class="chips" id="chips">
+            <button class="chip all on" data-kind="all"><span data-t="all">Tất cả</span> <b id="c-all">0</b></button>
+            <button class="chip spelling" data-kind="spelling"><i></i><span data-t="spelling">Chính tả</span> <b id="c-spelling">0</b></button>
+            <button class="chip grammar" data-kind="grammar"><i></i><span data-t="grammar">Ngữ pháp</span> <b id="c-grammar">0</b></button>
+            <button class="chip style" data-kind="style"><i></i><span data-t="style">Văn phong</span> <b id="c-style">0</b></button>
+          </div>
+          <button id="fixAll" class="primary" data-t="fixAll" disabled>Sửa tất cả gợi ý đầu tiên</button>
+        </div>
+        <ol class="issues" id="issues"></ol>
+        <details class="dict">
+          <summary><span data-t="dictTitle">Từ điển cá nhân</span> (<span id="dictCount">0</span>)</summary>
+          <form id="dictForm">
+            <input id="dictInput" data-tp="dictPh" placeholder="Thêm từ…" />
+            <button data-t="add">Thêm</button>
+          </form>
+          <ul id="dictList"></ul>
+          <button class="ghost small" id="resetIgnored" data-t="resetIgnored">Hiện lại các lỗi đã bỏ qua</button>
+        </details>
+      </aside>
+    </main>
+
+    <div class="card" id="card" hidden></div>
+
+    <p class="foot" data-t="foot">
+      GrammarLens chạy hoàn toàn trên máy bạn. Từ điển tiếng Anh: Hunspell en_US (MIT/BSD); tần suất từ: wordfreq (CC BY-SA 4.0).
+    </p>
+
+    <script src="../engine/data/en.js"></script>
+    <script src="../engine/data/vi.js"></script>
+    <script src="../engine/src/core.js"></script>
+    <script src="../engine/src/en-spell.js"></script>
+    <script src="../engine/src/en-grammar.js"></script>
+    <script src="../engine/src/vi.js"></script>
+    <script src="../engine/src/common.js"></script>
+    <script src="../engine/src/engine.js"></script>
+    <script src="app.js"></script>
+  </body>
+</html>

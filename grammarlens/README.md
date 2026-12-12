@@ -11,6 +11,35 @@ LanguageTool giờ chỉ là **tuỳ chọn** trong tiện ích (cho hơn 30 ng�
 
 ![Ứng dụng GrammarLens](docs/screenshots/07-app.png)
 
+## Mới trong bản 2.1: câu văn tự nhiên hơn + từ đồng nghĩa
+
+| Tính năng | Cách dùng | Ví dụ |
+|---|---|---|
+| **Từ đồng nghĩa hợp ngữ cảnh** | **Nhấp đúp** vào một từ (trong app hoặc bất kỳ ô văn bản nào trên web) → thẻ tím hiện các từ thay thế, chia theo loại từ (danh từ, động từ, tính từ…). Bấm một từ để thay. | `important → significant, crucial, vital…`; `improved → enhanced, boosted` (tự chia đúng thì); `an important point → a significant point` (tự sửa a/an); `quan trọng → thiết yếu, trọng yếu…` |
+| **Viết lại cả câu** | Câu có từ hai gợi ý trở lên được ghép thành một câu hoàn chỉnh, hiện kiểu “gạch đỏ – chữ xanh”. Bấm **Dùng câu này** để sửa cả câu một lần. | `In order to make a decision, I did a mistake.` → `To decide, I made a mistake.` |
+| **Câu tự nhiên hơn (tiếng Anh)** | Bật sẵn. | Diễn đạt dài dòng (`due to the fact that → because`, ~110 mẫu); kết hợp từ sai mà người Việt hay dùng (`do a mistake → make`, `strong rain → heavy`, `discuss about → discuss`, ~80 mẫu); `very tired → exhausted`; `I am agree → I agree`; `look forward to see → seeing`; lặp từ gần nhau (gợi ý từ đồng nghĩa). |
+| **Câu tự nhiên hơn (tiếng Việt)** | Bật sẵn. | Từ viết tắt kiểu tin nhắn (`ko, dc, mn, ntn…` ~50 từ); thừa từ (`rất là`, `tất cả mọi`, `tái … lại`, `ngày càng … hơn`); câu thiếu chủ ngữ (`Qua bài này đã cho thấy…`); `được diễn ra → diễn ra`; bị động `được … bởi` → `do … `; thêm cặp từ hay nhầm (`thăm quan → tham quan`, `dành chiến thắng → giành`, `cập nhập → cập nhật`…). |
+| **Văn phong trang trọng** | Chọn “Văn phong: Trang trọng” (app) hoặc trong Cài đặt (tiện ích). | `don't → do not`, `gonna → going to`, `a lot of → many/much`, câu mở đầu bằng `But → However,`. |
+| **Câu bị động** | Bật “Soát kỹ”. | `The report was written by John.` → `John wrote the report.` |
+| **Độ dễ đọc** (chỉ app) | Thanh dưới cùng: điểm 0–100, độ dài câu trung bình; câu quá dài (>35 từ tiếng Anh, >55 tiếng tiếng Việt) được tô nền vàng/đỏ. | `Độ dễ đọc: 76/100 · Dễ đọc · TB 9 từ/câu` |
+
+| Từ đồng nghĩa (tiện ích) | Viết lại câu (tiện ích) |
+|---|---|
+| ![Từ đồng nghĩa](docs/screenshots/08-synonyms.png) | ![Viết lại câu](docs/screenshots/09-rewrite.png) |
+
+![Ứng dụng: thẻ gợi ý và mục Viết lại câu](docs/screenshots/10-app-rewrite.png)
+
+### Học từ các ứng dụng khác
+
+| Ứng dụng | Cách họ làm | GrammarLens 2.1 làm theo cách nào |
+|---|---|---|
+| [Grammarly](https://www.grammarly.com/features) | Gợi ý cho câu rõ ràng, gọn hơn; viết lại cả câu; chọn mục tiêu/giọng văn. | Mục **Viết lại câu**, luật “dài dòng”, chọn **văn phong trang trọng**. |
+| [LanguageTool](https://addons.mozilla.org/firefox/addon/languagetool) | Gợi ý từ đồng nghĩa cho từ dùng lặp, diễn đạt gọn, cách nói trang trọng hơn. | **Nhấp đúp xem từ đồng nghĩa**, cảnh báo lặp từ, bảng từ suồng sã → trang trọng. |
+| [ProWritingAid](https://prowritingaid.com/writer-software) | Báo câu bị động, trạng từ yếu, lặp từ, điểm dễ đọc. | Câu bị động → chủ động, `very + tính từ` → tính từ mạnh, lặp từ, **độ dễ đọc**. |
+| [Hemingway Editor](https://hemingwayapp.com/help/docs/highlighted-issues) | Tô màu câu khó đọc / rất khó đọc, chấm điểm theo trình độ. | Tô nền **câu quá dài** (vàng/đỏ) và điểm dễ đọc 0–100. |
+
+Khác biệt: mọi thứ chạy **ngoại tuyến, dựa trên quy tắc + từ điển** (không gửi văn bản lên máy chủ AI), và có luật riêng cho lỗi của người Việt và cho tiếng Việt.
+
 ## Bộ máy kiểm tra (`engine/`)
 
 | Nhóm | Bắt được gì (ví dụ) |
@@ -25,10 +54,11 @@ Tốc độ: nạp từ điển ~0,15 giây một lần; kiểm tra 35.000 ký t
 
 ## 1. Ứng dụng độc lập
 
-**Cách mở:** tải `dist/grammarlens-app-2.0.0.zip` → giải nén → bấm đúp `GrammarLens/GrammarLens.html` (Chrome, Edge, Cốc Cốc, Firefox, Safari đều được). Không cần cài đặt, không cần mạng.
+**Cách mở:** tải `dist/grammarlens-app-2.1.0.zip` → giải nén → bấm đúp `GrammarLens/GrammarLens.html` (Chrome, Edge, Cốc Cốc, Firefox, Safari đều được). Không cần cài đặt, không cần mạng.
 
 - Gạch chân màu: đỏ = chính tả, cam = ngữ pháp, xanh = văn phong. Bấm vào chữ bị gạch → thẻ gợi ý; hoặc bấm nút gợi ý trong danh sách bên phải.
 - Sửa xong vẫn **Ctrl+Z** để hoàn tác. Nút “Áp dụng mọi gợi ý đầu tiên” sửa tất cả một lần.
+- **Nhấp đúp** vào một từ → từ đồng nghĩa; mục **Viết lại câu** ở cột phải; chọn **Văn phong** Thông thường/Trang trọng; điểm **độ dễ đọc** ở thanh dưới.
 - Lọc theo loại lỗi, **Bỏ qua**, **Từ điển cá nhân** (tên riêng, thuật ngữ như NEU, FDI…).
 - Mở/tải file `.txt` (Ctrl+O / Ctrl+S, hoặc kéo-thả file vào ô soạn thảo), sao chép, đếm từ/câu/thời gian đọc.
 - Tự lưu văn bản và từ điển trong trình duyệt (`localStorage`). Giao diện tiếng Việt/tiếng Anh, chế độ “Soát kỹ”, chọn ngôn ngữ thủ công.
@@ -40,6 +70,9 @@ Tốc độ: nạp từ điển ~0,15 giây một lần; kiểm tra 35.000 ký t
 | Gạch chân khi gõ | Chạy trên ô văn bản thường (`textarea`) và trình soạn thảo phong phú (`contenteditable` – loại ô cho phép in đậm, chèn ảnh như Gmail). |
 | Thẻ gợi ý | Bấm vào chữ bị gạch chân → lời giải thích + nút sửa. **Ctrl+Z** vẫn hoàn tác được. |
 | Nút đếm lỗi | Nút tròn nhỏ ở góc ô văn bản: ✓ xanh = không lỗi, số = số lỗi. Bấm để xem **danh sách lỗi**. |
+| Từ đồng nghĩa | **Nhấp đúp** vào một từ trong ô văn bản → thẻ tím với các từ thay thế hợp ngữ cảnh (tắt được trong Cài đặt). |
+| Viết lại câu | Thẻ gợi ý của câu có nhiều lỗi hiện thêm “Cả câu sau khi sửa” + nút **Dùng câu này**. |
+| Văn phong | Cài đặt → “Văn phong mong muốn”: Thông thường / Trang trọng. |
 | Bảng điều khiển (popup) | Biểu tượng trên thanh công cụ (hoặc **Alt+Shift+G**): bật/tắt, tắt riêng trang hiện tại, ô **Kiểm tra nhanh**. |
 | Menu chuột phải | Bôi đen đoạn văn → chuột phải → “Kiểm tra đoạn đã chọn bằng GrammarLens”. |
 | Từ điển cá nhân, tắt quy tắc, tắt trang | Như bản 1.0. |
@@ -54,7 +87,7 @@ Người đang dùng bản 1.0 với “máy chủ miễn phí” sẽ được 
 ### Cài đặt (khoảng 1 phút)
 
 **Chrome, Edge, Cốc Cốc, Brave, Opera**
-1. Tải `dist/grammarlens-chrome-2.0.0.zip` rồi **giải nén** ra một thư mục (ví dụ `Documents/GrammarLens`). Đừng xoá thư mục này sau khi cài.
+1. Tải `dist/grammarlens-chrome-2.1.0.zip` rồi **giải nén** ra một thư mục (ví dụ `Documents/GrammarLens`). Đừng xoá thư mục này sau khi cài.
 2. Mở `chrome://extensions` (Edge: `edge://extensions`, Cốc Cốc: `coccoc://extensions`).
 3. Bật **Chế độ dành cho nhà phát triển** (Developer mode) – công tắc góc phải trên.
 4. Bấm **Tải tiện ích đã giải nén** (Load unpacked) → chọn thư mục vừa giải nén (có file `manifest.json`).
@@ -64,7 +97,7 @@ Người đang dùng bản 1.0 với “máy chủ miễn phí” sẽ được 
 
 **Firefox (115 trở lên)**
 1. Mở `about:debugging#/runtime/this-firefox` → **Tải tiện ích bổ sung tạm thời** (Load Temporary Add-on…).
-2. Chọn `dist/grammarlens-firefox-2.0.0.zip`.
+2. Chọn `dist/grammarlens-firefox-2.1.0.zip`.
 3. Nếu chưa thấy gạch chân: `about:addons` → GrammarLens → tab **Quyền** → bật “Truy cập dữ liệu cho mọi trang web”.
 
 Không muốn GrammarLens chạy ở một ô cụ thể (khi bạn tự làm web): thêm thuộc tính `data-grammarlens="off"` vào ô đó.
@@ -76,7 +109,8 @@ Không muốn GrammarLens chạy ở một ô cụ thể (khi bạn tự làm we
 
 ## Giới hạn hiện tại
 - Bộ máy tích hợp chỉ có **tiếng Việt và tiếng Anh**. Ngữ pháp tiếng Việt (cấu trúc câu) chưa kiểm tra; tiếng Việt chủ yếu là chính tả, dấu và từ hay nhầm.
-- Bộ máy dựa trên quy tắc, nên không “hiểu nghĩa” như AI: lỗi cần hiểu ngữ cảnh rộng (ví dụ chia thì theo cả đoạn văn) có thể bị bỏ sót.
+- Bộ máy dựa trên quy tắc, nên không “hiểu nghĩa” như AI: lỗi cần hiểu ngữ cảnh rộng (ví dụ chia thì theo cả đoạn văn) có thể bị bỏ sót. “Viết lại câu” chỉ ghép các gợi ý đã có, không tự diễn đạt lại theo ý mới như Grammarly/ChatGPT.
+- Từ đồng nghĩa: không phải từ nào cũng thay được trong mọi câu – hãy đọc lại câu sau khi thay. Tiếng Anh có ~600 mục chọn lọc + ~9.600 từ từ WordNet; tiếng Việt ~350 nhóm từ chọn lọc. Popup “Kiểm tra nhanh” chưa có nhấp đúp xem từ đồng nghĩa.
 - Tiện ích không chạy trong Google Docs/Slides/Sheets (vẽ chữ bằng canvas) và ô một dòng (`<input>`); không chạy trên trang `chrome://…`.
 - Đã kiểm thử tự động trên Chromium; Firefox chưa thử thực tế.
 
@@ -86,18 +120,24 @@ Không muốn GrammarLens chạy ở một ô cụ thể (khi bạn tự làm we
 grammarlens/
 ├── engine/                 ← bộ máy kiểm tra (dùng chung cho app và tiện ích)
 │   ├── data/en.js, vi.js   dữ liệu từ điển đã nén (sinh bởi tools/build_engine_data.py)
+│   ├── data/thes-core.js   từ đồng nghĩa chọn lọc (Anh + Việt)
+│   ├── data/thes-en.js     từ đồng nghĩa tiếng Anh từ WordNet (sinh bởi tools/build_thesaurus.py)
 │   ├── src/core.js         tách từ, tách câu, tiện ích chung
 │   ├── src/en-spell.js     chính tả tiếng Anh + gợi ý sửa
 │   ├── src/en-grammar.js   quy tắc ngữ pháp tiếng Anh
+│   ├── src/en-style.js     câu tự nhiên: dài dòng, kết hợp từ, văn phong trang trọng, bị động, lặp từ
 │   ├── src/vi.js           chính tả tiếng Việt (âm tiết, dấu, Telex, từ hay nhầm)
+│   ├── src/vi-style.js     tiếng Việt: viết tắt, thừa từ, thiếu chủ ngữ, “được … bởi”
 │   ├── src/common.js       khoảng trắng, dấu câu, viết hoa
-│   ├── src/engine.js       nhận diện ngôn ngữ + ghép kết quả (GLEngine.check)
-│   └── test/run.cjs        100 bài kiểm thử
+│   ├── src/synonyms.js     tra từ đồng nghĩa theo ngữ cảnh (GLEngine.synonyms)
+│   ├── src/engine.js       nhận diện ngôn ngữ + ghép kết quả (GLEngine.check, GLEngine.stats)
+│   └── test/run.cjs        159 bài kiểm thử
 ├── app/                    ← ứng dụng độc lập (index.html, app.css, app.js)
 ├── extension/              ← tiện ích (Manifest V3); src/engine/ là bản sao của engine/
 ├── tools/
 │   ├── build.py            đồng bộ engine vào tiện ích + đóng gói dist/*.zip
 │   ├── build_engine_data.py sinh engine/data từ Hunspell, wordfreq, LemmInflect
+│   ├── build_thesaurus.py  sinh engine/data/thes-en.js từ WordNet 3.0
 │   └── test/               app.cjs (kiểm thử app) · e2e.cjs (kiểm thử tiện ích)
 ├── THIRD_PARTY_NOTICES.md  giấy phép dữ liệu bên thứ ba
 └── dist/                   file zip sẵn để dùng
@@ -106,21 +146,26 @@ grammarlens/
 Cách dùng bộ máy trong mã khác (trình duyệt, Web Worker hay Node.js):
 
 ```js
-// nạp lần lượt engine/data/en.js, data/vi.js, src/core.js, en-spell.js, en-grammar.js, vi.js, common.js, engine.js
-const result = GLEngine.check('She go to school. Tôi cần sử lý việc này.', { language: 'auto', uiLang: 'vi' });
-// result.matches: [{ offset, length, message, replacements: [{ value }], rule: { id, issueType } }, …]
+// nạp lần lượt: data/en.js, data/vi.js, data/thes-core.js, data/thes-en.js,
+// src/core.js, en-spell.js, en-grammar.js, en-style.js, vi.js, vi-style.js, common.js, synonyms.js, engine.js
+const result = GLEngine.check('She go to school. Tôi cần sử lý việc này.', { language: 'auto', uiLang: 'vi', tone: 'default' });
+// result.matches: [{ offset, length, message, replacements: [{ value }], rule: { id, issueType }, rewrite? }, …]
+// result.rewrites: [{ offset, length, original, value }]   – câu viết lại hoàn chỉnh
+GLEngine.synonyms('This is an important point.', 11, 20, { uiLang: 'vi' });
+// → { word: 'important', groups: [{ label: 'tính từ', items: ['significant', 'crucial', …], edits: [{ offset, length, value }] }] }
+GLEngine.stats(text, { uiLang: 'vi' }); // → { words, sentences, avgSentence, score, level, long: [...] }
 ```
 
 ## Dành cho người phát triển
 
 ```bash
-node engine/test/run.cjs          # 100 bài kiểm thử bộ máy
+node engine/test/run.cjs          # 159 bài kiểm thử bộ máy
 node tools/test/app.cjs           # kiểm thử ứng dụng độc lập (Playwright + Chromium)
 node tools/test/e2e.cjs           # kiểm thử tiện ích, không cần Internet
 python3 tools/build.py            # đồng bộ engine vào tiện ích + tạo dist/*.zip
 ```
 
-Muốn sinh lại dữ liệu từ điển: cài `wordfreq` và `lemminflect` (Python), tải gói npm `dictionary-en`, rồi chạy `python3 tools/build_engine_data.py <thư mục dictionary-en>`.
+Muốn sinh lại dữ liệu từ điển: cài `wordfreq` và `lemminflect` (Python), tải gói npm `dictionary-en`, rồi chạy `python3 tools/build_engine_data.py <thư mục dictionary-en>`. Từ đồng nghĩa WordNet: tải dữ liệu `wordnet` của NLTK rồi chạy `python3 tools/build_thesaurus.py <thư mục corpora/wordnet>`.
 
 ## Giấy phép dữ liệu
-Từ điển tiếng Anh: Hunspell en_US / SCOWL (MIT và BSD). Tần suất từ: wordfreq (CC BY-SA 4.0). Dạng từ tiếng Anh: LemmInflect (MIT). Chi tiết: [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). GrammarLens là dự án độc lập, không liên kết với LanguageTool.
+Từ điển tiếng Anh: Hunspell en_US / SCOWL (MIT và BSD). Tần suất từ: wordfreq (CC BY-SA 4.0). Dạng từ tiếng Anh: LemmInflect (MIT). Từ đồng nghĩa tiếng Anh: Princeton WordNet 3.0 (giấy phép WordNet, cho phép dùng và phân phối tự do). Chi tiết: [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). GrammarLens là dự án độc lập, không liên kết với LanguageTool.

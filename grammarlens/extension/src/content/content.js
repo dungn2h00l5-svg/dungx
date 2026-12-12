@@ -219,23 +219,34 @@
       this.geomKey = this.computeGeomKey();
       if (!visible) {
         this.rects = [];
+        this.synRects = [];
         return;
       }
       Object.assign(L.clip.style, { left: clip.left + 'px', top: clip.top + 'px', width: clip.width + 'px', height: clip.height + 'px' });
 
+      // The word whose synonyms are shown is highlighted too, but it is not an issue.
+      const syn = this.synMatch && this.text.substr(this.synMatch.offset, this.synMatch.length) === this.synMatch.text ? this.synMatch : null;
+      const all = syn ? this.matches.concat([syn]) : this.matches;
       let lists;
       if (this.isTA) {
-        lists = this.matches.length ? TM.measureTextarea(this.el, this.text, this.matches, UI.container()) : [];
+        lists = all.length ? TM.measureTextarea(this.el, this.text, all, UI.container()) : [];
       } else {
         if (!this.tm) this.readText();
-        lists = this.matches.map((m) => {
+        lists = all.map((m) => {
           const r = TM.rangeFor(this.tm, m.offset, m.offset + m.length);
           return r ? TM.rectsOfRange(r) : [];
         });
       }
       this.rects = this.matches.map((m, i) => ({ m, rects: lists[i] || [] }));
+      this.synRects = syn ? lists[all.length - 1] || [] : [];
 
       const frag = document.createDocumentFragment();
+      for (const r of this.synRects) {
+        const hl = document.createElement('div');
+        hl.className = 'gl-hl gl-synonym';
+        hl.style.cssText = `left:${r.left - clip.left}px;top:${r.top - clip.top}px;width:${r.width}px;height:${r.height}px`;
+        frag.appendChild(hl);
+      }
       for (const { m, rects } of this.rects) {
         const hot = m === this.hover || m === this.activeMatch;
         for (const r of rects) {
@@ -359,10 +370,63 @@
     }
 
     onCardClosed() {
-      if (this.activeMatch) {
+      if (this.activeMatch || this.synMatch) {
         this.activeMatch = null;
+        this.synMatch = null;
         this.render();
       }
+    }
+
+    /** Offsets of the current selection inside the field, or null. */
+    selectionOffsets() {
+      if (this.isTA) return { start: this.el.selectionStart, end: this.el.selectionEnd };
+      const sel = window.getSelection();
+      if (!sel || !sel.rangeCount) return null;
+      const r = sel.getRangeAt(0);
+      if (!this.el.contains(r.startContainer) || !this.el.contains(r.endContainer)) return null;
+      const start = TM.offsetOfPoint(this.tm, r.startContainer, r.startOffset);
+      const end = TM.offsetOfPoint(this.tm, r.endContainer, r.endOffset);
+      return start < 0 || end < 0 ? null : { start, end };
+    }
+
+    /** Double-click on a word: show synonyms that fit this sentence (built-in thesaurus). */
+    async openSynonyms() {
+      this.readText();
+      const sel = this.selectionOffsets();
+      if (!sel) return;
+      const text = this.text;
+      let { start, end } = sel;
+      // Double-click on Windows also selects the space after the word.
+      while (end > start && /\s/.test(text[end - 1])) end--;
+      while (start < end && /\s/.test(text[start])) start++;
+      if (end <= start || end - start > 60) return;
+      const word = text.slice(start, end);
+      if (/\s/.test(word) || !/\p{L}/u.test(word)) return;
+      // Send only the line around the word: the engine needs the sentence, not the whole page.
+      const from = Math.max(text.lastIndexOf('\n', start - 1) + 1, start - 600);
+      let to = text.indexOf('\n', end);
+      if (to < 0) to = text.length;
+      to = Math.min(to, end + 600);
+      const res = await send({ type: 'synonyms', text: text.slice(from, to), start: start - from, end: end - from, language: settings.language });
+      if (this.destroyed || !res || !res.ok) return;
+      this.readText();
+      if (this.text !== text) return;
+      const shiftEd = (ed) => Object.assign({}, ed, { offset: ed.offset + from });
+      const r = res.result
+        ? Object.assign({}, res.result, {
+            offset: res.result.offset + from,
+            groups: res.result.groups.map((g) => Object.assign({}, g, { edits: g.edits.map(shiftEd) })),
+          })
+        : { offset: start, length: end - start, word, groups: [] };
+      this.synMatch = { offset: r.offset, length: r.length, text: text.substr(r.offset, r.length), kind: 'synonym', ruleId: 'GL_SYNONYM', replacements: [] };
+      this.activeMatch = null;
+      this.render();
+      const rect = this.synRects[0];
+      if (!rect) {
+        this.synMatch = null;
+        return;
+      }
+      UI.showSynonyms(this, r, rect, this.handlers());
     }
 
     panelData() {
@@ -564,6 +628,16 @@
     setTimeout(() => f.openCard(hit), 0);
   }
 
+  function onDblClick(e) {
+    if (!active || !settings || settings.synonyms === false || UI.isOurs(e) || e.button !== 0) return;
+    const el = editableRoot(targetOf(e));
+    const f = el && fields.get(el);
+    if (!f) return;
+    // A double-click on an underlined issue keeps the issue card (opened by the click).
+    if (f.hitTest(e.clientX, e.clientY)) return;
+    setTimeout(() => f.openSynonyms().catch(() => {}), 0);
+  }
+
   function onPointerDown(e) {
     if (UI.isOurs(e)) return;
     UI.hideCard();
@@ -622,6 +696,7 @@
     document.addEventListener('focusout', onFocusOut, true);
     document.addEventListener('mousemove', onMouseMove, { capture: true, passive: true });
     document.addEventListener('click', onClick, true);
+    document.addEventListener('dblclick', onDblClick, true);
     document.addEventListener('pointerdown', onPointerDown, true);
     document.addEventListener('keydown', onKeyDown, true);
     window.addEventListener('scroll', onScroll, { capture: true, passive: true });
@@ -644,6 +719,7 @@
     document.removeEventListener('focusout', onFocusOut, true);
     document.removeEventListener('mousemove', onMouseMove, true);
     document.removeEventListener('click', onClick, true);
+    document.removeEventListener('dblclick', onDblClick, true);
     document.removeEventListener('pointerdown', onPointerDown, true);
     document.removeEventListener('keydown', onKeyDown, true);
     window.removeEventListener('scroll', onScroll, true);

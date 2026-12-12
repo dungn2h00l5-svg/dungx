@@ -3,13 +3,14 @@
  * Pure JavaScript, no network: works in a browser page, a web worker,
  * a browser-extension service worker and Node.js.
  *
- * Load order: data/en.js, data/vi.js, src/core.js, src/en-spell.js,
- * src/en-grammar.js, src/vi.js, src/common.js, src/engine.js
+ * Load order: data/en.js, data/vi.js, data/thes-core.js, data/thes-en.js, src/core.js,
+ * src/en-spell.js, src/en-grammar.js, src/en-style.js, src/vi.js, src/vi-style.js,
+ * src/common.js, src/synonyms.js, src/engine.js
  */
 (function (root) {
   'use strict';
   const E = (root.GLEngine = root.GLEngine || {});
-  E.version = '2.0.0';
+  E.version = '2.1.0';
 
   /* ---------------- UI language for messages ---------------- */
   E.ui = 'vi';

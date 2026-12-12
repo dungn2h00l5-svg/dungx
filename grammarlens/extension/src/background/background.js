@@ -13,11 +13,16 @@ if (typeof importScripts === 'function') {
     '../shared/matches.js',
     '../engine/data/en.js',
     '../engine/data/vi.js',
+    '../engine/data/thes-core.js',
+    '../engine/data/thes-en.js',
     '../engine/src/core.js',
     '../engine/src/en-spell.js',
     '../engine/src/en-grammar.js',
+    '../engine/src/en-style.js',
     '../engine/src/vi.js',
+    '../engine/src/vi-style.js',
     '../engine/src/common.js',
+    '../engine/src/synonyms.js',
     '../engine/src/engine.js',
     'api.js'
   );
@@ -87,6 +92,10 @@ if (typeof importScripts === 'function') {
       case 'check': {
         const s = await loadSettings();
         return GL.api.check(String(msg.text || ''), s, { language: msg.language });
+      }
+      case 'synonyms': {
+        const s = await loadSettings();
+        return GL.api.synonyms(String(msg.text || ''), msg.start | 0, msg.end | 0, s, msg.language);
       }
       case 'languages':
         return GL.api.languages(await loadSettings());

@@ -2,8 +2,10 @@
  * GrammarLens engine – entry point.
  *
  *   GLEngine.check(text, { language: 'auto' | 'en' | 'vi', uiLang: 'vi' | 'en',
- *                          dictionary: ['word', …], picky: false })
- *   -> { language: { code, name }, matches: [ LanguageTool-style match ] }
+ *                          dictionary: ['word', …], picky: false, tone: 'default' | 'formal' })
+ *   -> { language: { code, name }, matches: [ LanguageTool-style match ], rewrites: [ sentence ] }
+ *   GLEngine.synonyms(text, start, end, opts)   (synonyms.js)
+ *   GLEngine.stats(text, opts)                  readability, long sentences
  *
  * Each paragraph (and long sentence) gets its own language, so mixed
  * Vietnamese / English documents work.
@@ -175,9 +177,10 @@
     text = String(text || '');
     const dict = new Set((opts.dictionary || []).map((w) => String(w).toLowerCase()));
     const force = normLang(opts.language);
-    const ropts = { picky: !!opts.picky, dict };
+    const ropts = { picky: !!opts.picky, dict, tone: opts.tone === 'formal' ? 'formal' : 'default' };
     const matches = [];
     const chars = { en: 0, vi: 0 };
+    const sentRanges = [];
 
     let fence = false;
     for (const blk of blocks(text)) {
@@ -196,6 +199,7 @@
       matches.push(...E.common.typography(tokens, text, ropts));
       const sents = E.sentences(tokens);
       let hinted = false;
+      const enTokens = [];
       for (const s of sents) {
         let lang = plang;
         if (!force && sents.length > 1) {
@@ -205,11 +209,19 @@
             if ((sl.lang === 'en' && sl.accented === 0) || (sl.lang === 'vi' && sl.accented >= 0.4)) lang = sl.lang;
           }
         }
+        sentRanges.push([s.start, s.end]);
         if (lang === 'en') {
           const g = E.enGrammar.check(s, ropts);
           matches.push(...g);
+          if (E.enStyle) matches.push(...E.enStyle.check(s, ropts));
           englishSpelling(s, dict, matches);
           matches.push(...E.common.sentenceStart(s, 'en', ropts));
+          if (E.enStyle) {
+            const pm = E.enStyle.passive(s, ropts);
+            const pe = pm ? pm.offset + pm.length : 0;
+            if (pm && !matches.some((m) => m.offset < pe && m.offset + m.length > pm.offset)) matches.push(pm);
+          }
+          enTokens.push(...s.tokens);
           chars.en += s.end - s.start;
         } else if (lang === 'vi') {
           matches.push(...E.vi.check(s, pinfo, ropts));
@@ -239,8 +251,11 @@
           }
         }
       }
+      if (E.enStyle && enTokens.length) matches.push(...E.enStyle.repeats(enTokens));
     }
     const code = chars.vi > chars.en ? 'vi' : chars.en ? 'en' : force || '';
+    const final = E.resolve(matches);
+    const rewrites = sentenceRewrites(text, final, sentRanges);
     const mixed = chars.vi > 0 && chars.en > 0;
     return {
       language: {
@@ -248,9 +263,100 @@
         name: mixed ? langName(code) + ' + ' + langName(code === 'vi' ? 'en' : 'vi') : langName(code),
         mixed,
       },
-      matches: E.resolve(matches),
+      matches: final,
+      rewrites,
       software: { name: 'GrammarLens', version: E.version },
     };
+  };
+
+  /**
+   * A sentence with two or more suggestions gets a rewritten version that applies the first
+   * suggestion of each (“Viết lại cả câu”). Each of those matches gets m.rewrite = { offset, length, value }.
+   */
+  function sentenceRewrites(text, matches, ranges) {
+    const out = [];
+    let mi = 0;
+    for (const [s, e] of ranges) {
+      while (mi < matches.length && matches[mi].offset < s) mi++;
+      const inside = [];
+      for (let k = mi; k < matches.length && matches[k].offset < e; k++) {
+        const m = matches[k];
+        if (m.offset + m.length <= e && m.replacements.length) inside.push(m);
+      }
+      if (inside.length < 2) continue;
+      let value = '';
+      let pos = s;
+      for (const m of inside) {
+        value += text.slice(pos, m.offset) + m.replacements[0].value;
+        pos = m.offset + m.length;
+      }
+      value += text.slice(pos, e);
+      value = value.replace(/ {2,}/g, ' ').replace(/ ([,.;:!?])/g, '$1');
+      const rw = { offset: s, length: e - s, original: text.slice(s, e), value, count: inside.length };
+      for (const m of inside) m.rewrite = { offset: s, length: e - s, value };
+      out.push(rw);
+    }
+    return out;
+  }
+
+  /* ---------------- readability & statistics ---------------- */
+  function syllablesEn(w) {
+    w = w.toLowerCase().replace(/[^a-z]/g, '');
+    if (!w) return 0;
+    if (w.length <= 3) return 1;
+    w = w.replace(/(?:[^laeiouy]es|ed|[^laeiouy]e)$/, '').replace(/^y/, '');
+    const m = w.match(/[aeiouy]{1,2}/g);
+    return Math.max(1, m ? m.length : 1);
+  }
+
+  /**
+   * Statistics for the text: words, sentences, average sentence length, reading time,
+   * readability (Flesch Reading Ease for English; sentence length for Vietnamese) and the
+   * sentences that are too long (more than 35 English words / 55 Vietnamese syllables).
+   */
+  E.stats = function (text, opts) {
+    opts = opts || {};
+    if (opts.uiLang) E.ui = opts.uiLang === 'en' ? 'en' : 'vi';
+    text = String(text || '');
+    const tokens = E.tokenize(text);
+    const words = tokens.filter((x) => x.type === 'word' || x.type === 'num');
+    const sents = E.sentences(tokens).filter((s) => s.tokens.some((x) => x.type === 'word'));
+    const force = normLang(opts.language);
+    const lang = force || (E.detect(text).startsWith('vi') ? 'vi' : 'en');
+    const long = [];
+    let syl = 0;
+    for (const s of sents) {
+      const wc = s.tokens.filter((x) => x.type === 'word' || x.type === 'num').length;
+      const limit = lang === 'vi' ? 55 : 35;
+      if (wc > limit) long.push({ offset: s.start, length: s.end - s.start, words: wc, veryLong: wc > limit * 1.5 });
+    }
+    if (lang === 'en') for (const w of words) syl += w.type === 'num' ? 1 : syllablesEn(w.text);
+    const nw = words.length;
+    const ns = Math.max(1, sents.length);
+    const avg = nw ? nw / ns : 0;
+    const r = {
+      lang,
+      chars: text.length,
+      words: nw,
+      sentences: sents.length,
+      avgSentence: Math.round(avg * 10) / 10,
+      readingSeconds: Math.round((nw / (lang === 'vi' ? 250 : 220)) * 60),
+      long,
+      score: null,
+      level: null,
+    };
+    if (!nw) return r;
+    if (lang === 'en') {
+      const fre = 206.835 - 1.015 * avg - 84.6 * (syl / nw);
+      r.score = Math.round(Math.max(0, Math.min(100, fre)));
+      r.level =
+        r.score >= 70 ? t('Dễ đọc', 'Easy') : r.score >= 50 ? t('Trung bình', 'Fairly difficult') : r.score >= 30 ? t('Khó', 'Difficult') : t('Rất khó', 'Very difficult');
+    } else {
+      // no standard formula for Vietnamese: score from the average sentence length (≤ 20 syllables is easy)
+      r.score = Math.round(Math.max(0, Math.min(100, 100 - Math.max(0, avg - 12) * 2.5)));
+      r.level = avg <= 22 ? t('Dễ đọc', 'Easy') : avg <= 32 ? t('Trung bình', 'Medium') : avg <= 45 ? t('Khó', 'Difficult') : t('Rất khó', 'Very difficult');
+    }
+    return r;
   };
 
   /** Build all indexes now (otherwise the first check does it). */
@@ -258,5 +364,6 @@
     E.enSpell.load();
     E.enGrammar.lex();
     E.vi.load();
+    if (E.syn) E.synonyms('warm up', 0, 4);
   };
 })(typeof globalThis !== 'undefined' ? globalThis : this);

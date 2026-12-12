@@ -34,7 +34,14 @@
     const offset = raw.offset + (shift || 0);
     const rule = raw.rule || {};
     const issueType = rule.issueType || 'uncategorized';
+    // Built-in engine only: the whole sentence rewritten with all its fixes.
+    let rewrite = null;
+    if (raw.rewrite && typeof raw.rewrite.value === 'string') {
+      const ro = raw.rewrite.offset + (shift || 0);
+      rewrite = { offset: ro, length: raw.rewrite.length, value: raw.rewrite.value, original: fullText.substr(ro, raw.rewrite.length) };
+    }
     return {
+      rewrite,
       offset,
       length: raw.length,
       text: fullText.substr(offset, raw.length),
@@ -103,8 +110,19 @@
     const out = [];
     for (const m of matches) {
       const end = m.offset + m.length;
-      if (end < p) out.push(m);
-      else if (m.offset > oldEnd) out.push(Object.assign({}, m, { offset: m.offset + delta }));
+      let next = null;
+      if (end < p) next = m;
+      else if (m.offset > oldEnd) next = Object.assign({}, m, { offset: m.offset + delta });
+      if (!next) continue;
+      const rw = next.rewrite;
+      if (rw) {
+        // The sentence rewrite is only valid while its sentence is untouched.
+        if (rw.offset + rw.length < p) {
+          /* before the edit: unchanged */
+        } else if (rw.offset > oldEnd) next = Object.assign({}, next, { rewrite: Object.assign({}, rw, { offset: rw.offset + delta }) });
+        else next = Object.assign({}, next, { rewrite: null });
+      }
+      out.push(next);
     }
     return out;
   }

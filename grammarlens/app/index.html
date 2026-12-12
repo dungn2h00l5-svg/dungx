@@ -25,6 +25,13 @@
             <option value="en">English</option>
           </select>
         </label>
+        <label class="select">
+          <span data-t="tone">Văn phong</span>
+          <select id="tone">
+            <option value="default" data-t="toneDefault">Thông thường</option>
+            <option value="formal" data-t="toneFormal">Trang trọng / học thuật</option>
+          </select>
+        </label>
         <label class="check"><input type="checkbox" id="picky" /> <span data-t="picky">Soát kỹ</span></label>
         <button class="ghost" id="uiLang" title="English / Tiếng Việt">EN</button>
       </div>
@@ -47,6 +54,7 @@
             placeholder="Gõ hoặc dán văn bản tiếng Việt / tiếng Anh vào đây…"></textarea>
         </div>
         <footer class="stats" id="stats"></footer>
+        <p class="hint" data-t="synHint">Mẹo: nhấp đúp vào một từ để xem từ đồng nghĩa.</p>
       </section>
 
       <aside class="side">
@@ -61,6 +69,11 @@
           <button id="fixAll" class="primary" data-t="fixAll" disabled>Sửa tất cả gợi ý đầu tiên</button>
         </div>
         <ol class="issues" id="issues"></ol>
+        <details class="rewrites" id="rewritesBox" open>
+          <summary><span data-t="rewriteTitle">Viết lại câu</span> (<span id="rwCount">0</span>)</summary>
+          <p class="rw-help" data-t="rewriteHelp">Câu có từ hai gợi ý trở lên được viết lại hoàn chỉnh để bạn so sánh.</p>
+          <ol id="rewrites"></ol>
+        </details>
         <details class="dict">
           <summary><span data-t="dictTitle">Từ điển cá nhân</span> (<span id="dictCount">0</span>)</summary>
           <form id="dictForm">
@@ -81,11 +94,16 @@
 
     <script src="../engine/data/en.js"></script>
     <script src="../engine/data/vi.js"></script>
+    <script src="../engine/data/thes-core.js"></script>
+    <script src="../engine/data/thes-en.js"></script>
     <script src="../engine/src/core.js"></script>
     <script src="../engine/src/en-spell.js"></script>
     <script src="../engine/src/en-grammar.js"></script>
+    <script src="../engine/src/en-style.js"></script>
     <script src="../engine/src/vi.js"></script>
+    <script src="../engine/src/vi-style.js"></script>
     <script src="../engine/src/common.js"></script>
+    <script src="../engine/src/synonyms.js"></script>
     <script src="../engine/src/engine.js"></script>
     <script src="app.js"></script>
   </body>

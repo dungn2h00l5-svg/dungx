@@ -83,6 +83,64 @@ const FIND = [
   ['hôm nay trời đẹp.', [['hôm', 'Hôm']]],
   ['Bài này viết về kinh tế vỉ mô.', [['vỉ mô', 'vĩ mô']]],
   ['Chúng ta phải giử lời hứa.', [['giử', 'giữ']]],
+  // ---------- English: fluency & style (v2.1) ----------
+  ['In order to make a decision, we met.', [['In order to', 'To'], ['make a decision', 'decide']]],
+  ['She made a decision yesterday.', [['made a decision', 'decided']]],
+  ['They have made a decision.', [['made a decision', 'decided']]],
+  ['Due to the fact that it rained, we stayed home.', [['Due to the fact that', 'Because']]],
+  ['A large number of students passed.', [['A large number of', 'Many']]],
+  ['We collected a large number of data.', [['a large number of', 'much']]],
+  ['She did a mistake.', [['did a mistake', 'made a mistake']]],
+  ['I always make my homework.', [['make my homework', 'do my homework']]],
+  ['He said a lie.', [['said a lie', 'told a lie']]],
+  ['Please open the light.', [['open the light', 'turn on the light']]],
+  ['We learn knowledge at school.', [['learn knowledge', 'gain knowledge']]],
+  ['There was strong rain.', [['strong rain', 'heavy rain']]],
+  ['We went to home early.', [['went to home', 'went home']]],
+  ['I look forward to meet you.', [['meet', 'meeting']]],
+  ['He explained about the plan.', [['explained about', 'explained']]],
+  ['How does it look like?', [['How does it look like', 'What does it look like']]],
+  ['She made me to cry.', [['to cry', 'cry']]],
+  ['He let us to leave early.', [['to leave', 'leave']]],
+  ['I was very tired.', [['very tired', 'exhausted']]],
+  ['The film was really interesting.', [['really interesting', 'fascinating']]],
+  ['This is an important step. Another important factor is cost.', [['important', 'significant']]],
+  // ---------- Vietnamese: natural writing (v2.1) ----------
+  ['Mình ko biết.', [['ko', 'không']]],
+  ['Bạn có đi dc không?', [['dc', 'được']]],
+  ['Chào mn nhé.', [['mn', 'mọi người']]],
+  ['Qua bài thơ đã cho thấy tình yêu quê hương.', [['Qua bài', 'Bài']]],
+  ['Thông qua câu chuyện đã giúp em hiểu hơn.', [['Thông qua câu', 'Câu']]],
+  ['Cuốn sách được viết bởi Nam Cao.', [['được viết bởi Nam Cao', 'do Nam Cao viết']]],
+  ['Hội thảo được diễn ra tại Hà Nội.', [['được diễn ra', 'diễn ra']]],
+  ['Chúng ta cần tái sử dụng lại rác thải.', [['dụng lại', 'dụng']]],
+  ['Kinh tế ngày càng phát triển hơn.', [['triển hơn', 'triển']]],
+  ['Đây là việc rất là quan trọng.', [['rất là', 'rất']]],
+  ['Cô ấy rất đẹp lắm.', [['đẹp lắm', 'đẹp']]],
+  ['Hầu hết tất cả sinh viên đều đồng ý.', [['Hầu hết tất cả', 'Hầu hết']]],
+  ['Chúng tôi đi thăm quan bảo tàng.', [['thăm quan', 'tham quan']]],
+  ['Đội tuyển đã dành chiến thắng.', [['dành chiến thắng', 'giành chiến thắng']]],
+  ['Tôi sẽ cập nhập thông tin.', [['cập nhập', 'cập nhật']]],
+];
+
+/* Options: text, check options, problems that must be found. */
+const FIND_OPTS = [
+  ["I don't think it's gonna work.", { tone: 'formal' }, [["don't", 'do not'], ["it's", 'it is'], ['gonna', 'going to']]],
+  ['But we can find out more.', { tone: 'formal' }, [['But', 'However,'], ['find out', 'discover']]],
+  ['There are a lot of kids here.', { tone: 'formal' }, [['a lot of', 'many'], ['kids', 'children']]],
+  ['The report was written by John.', { picky: true }, [['The report was written by John', 'John wrote the report']]],
+  ['The letters are signed by the manager.', { picky: true }, [['The letters are signed by the manager', 'The manager signs the letters']]],
+];
+/* Must stay silent with these options. */
+const CLEAN_OPTS = [
+  ["I don't think it's gonna work.", {}],
+  ['The report was written by John.', {}],
+  ['Với sự giúp đỡ của thầy cô, em đã tiến bộ rõ rệt.', {}],
+  ['Anh ấy đã tái đắc cử và lại tiếp tục làm việc.', {}],
+  ['Qua đó cho thấy chính sách cần thay đổi.', {}],
+  ['Trong bài thơ, tác giả đã thể hiện tình yêu quê hương.', {}],
+  ['The economy is very different now. It was the very first time.', {}],
+  ['We will make a plan and do our best.', { tone: 'formal' }],
 ];
 
 /* Correct texts: nothing may be reported. */
@@ -123,6 +181,59 @@ for (const [text, want] of FIND) {
   if (missing.length) {
     fail++;
     console.log('✘', JSON.stringify(text), '\n    missing:', JSON.stringify(missing), '\n    got:', show(r, text));
+  } else pass++;
+}
+for (const [text, opts, want] of FIND_OPTS) {
+  const r = E.check(text, opts);
+  const missing = want.filter(([w, rep]) => !has(r, text, w, rep));
+  if (missing.length) {
+    fail++;
+    console.log('✘', JSON.stringify(text), JSON.stringify(opts), '\n    missing:', JSON.stringify(missing), '\n    got:', show(r, text));
+  } else pass++;
+}
+for (const [text, opts] of CLEAN_OPTS) {
+  const r = E.check(text, opts);
+  if (r.matches.length) {
+    fail++;
+    console.log('✘ false alarm in', JSON.stringify(text), JSON.stringify(opts), '\n    got:', show(r, text));
+  } else pass++;
+}
+// sentence rewrite
+{
+  const text = 'In order to make a decision, we need a large number of people.';
+  const r = E.check(text, {});
+  const rw = r.rewrites[0];
+  if (!rw || rw.value !== 'To decide, we need many people.' || !r.matches[0].rewrite) {
+    fail++;
+    console.log('✘ sentence rewrite:', JSON.stringify(r.rewrites));
+  } else pass++;
+}
+// synonyms
+const SYN = [
+  ['This is an important point.', 'important', 'en', 'significant'],
+  ['Prices increased last year.', 'increased', 'en', 'raised'],
+  ['There was a sharp increase in sales.', 'increase', 'en', 'rise'],
+  ['These problems are serious.', 'problems', 'en', 'issues'],
+  ['Important results were found.', 'Important', 'en', 'Significant'],
+  ['He improved the method.', 'improved', 'en', 'enhanced'],
+  ['Việc này rất quan trọng.', 'trọng', 'vi', 'thiết yếu'],
+  ['Kinh tế phát triển nhanh.', 'phát', 'vi', 'tăng trưởng'],
+];
+for (const [text, word, lang, first] of SYN) {
+  const i = text.indexOf(word);
+  const r = E.synonyms(text, i, i + word.length);
+  if (!r || r.lang !== lang || r.groups[0].items[0] !== first) {
+    fail++;
+    console.log('✘ synonyms of', word, 'in', JSON.stringify(text), '→', JSON.stringify(r && r.groups[0]));
+  } else pass++;
+}
+// readability
+{
+  const st = E.stats('The cat sat on the mat. It was happy.');
+  const long = E.stats(('This is a very long sentence that goes on ' + 'and on '.repeat(20) + 'forever.').trim());
+  if (st.words !== 9 || st.sentences !== 2 || !(st.score > 70) || long.long.length !== 1) {
+    fail++;
+    console.log('✘ stats', JSON.stringify(st), JSON.stringify(long));
   } else pass++;
 }
 for (const text of CLEAN) {

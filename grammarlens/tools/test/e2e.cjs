@@ -229,6 +229,91 @@ function serve() {
   ok((await p3.locator('.gl-u').count()) === 0, 'disabling the site removes underlines');
   await setSettings({ disabledSites: [] });
 
+  console.log('\n[10] v2.1: synonyms on double-click, sentence rewrite, formal tone');
+  const p4 = await ctx.newPage();
+  p4.on('pageerror', (e) => console.log('   page error:', e.message));
+  await p4.goto(base + '/page.html');
+  await p4.click('#ta');
+  await p4.keyboard.type('Important results came in.', { delay: 3 });
+  await p4.waitForFunction(() => {
+    const b = document.querySelector('grammarlens-root')?.shadowRoot?.querySelector('.gl-badge');
+    return b && /gl-ok|gl-issues/.test(b.className);
+  }, null, { timeout: 25000 }).catch(() => {});
+  const ta4 = await p4.locator('#ta').boundingBox();
+  // "Important" is the first word: 10px padding, 16px font, 1.6 line height.
+  await p4.mouse.dblclick(ta4.x + 11 + 30, ta4.y + 11 + 12);
+  await p4.waitForSelector('.gl-card-syn', { timeout: 5000 }).catch(() => {});
+  const synWord = await p4.locator('.gl-card-syn .gl-syn-word').textContent().catch(() => '');
+  const synItems = await p4.locator('.gl-card-syn .gl-sug').allTextContents();
+  ok(synWord === 'Important' && synItems.includes('Significant'), `double-click shows synonyms for "${synWord}": ${synItems.slice(0, 6).join(', ')}`);
+  ok((await p4.locator('.gl-hl.gl-synonym').count()) > 0, 'the double-clicked word is highlighted');
+  await p4.waitForTimeout(200);
+  await shot(p4, '07-synonyms');
+  await p4.locator('.gl-card-syn .gl-sug', { hasText: 'Significant' }).first().click().catch(() => {});
+  ok((await p4.inputValue('#ta')) === 'Significant results came in.', 'picking a synonym replaces the word: ' + (await p4.inputValue('#ta')));
+  ok((await p4.locator('.gl-card-syn').count()) === 0 && (await p4.locator('.gl-hl.gl-synonym').count()) === 0, 'card and highlight close after the choice');
+
+  await p4.click('#ce');
+  await p4.keyboard.type('Important results came in.', { delay: 3 });
+  await p4.waitForTimeout(1200);
+  const ce4 = await p4.locator('#ce').boundingBox();
+  await p4.mouse.dblclick(ce4.x + 11 + 30, ce4.y + 11 + 12);
+  await p4.waitForSelector('.gl-card-syn', { timeout: 5000 }).catch(() => {});
+  await p4.locator('.gl-card-syn .gl-sug', { hasText: 'Crucial' }).first().click().catch(() => {});
+  ok((await p4.locator('#ce').innerText()).trim() === 'Crucial results came in.', 'synonyms work in a rich editor too: ' + (await p4.locator('#ce').innerText()).trim());
+
+  await p4.click('#ta');
+  await p4.keyboard.press('Control+a');
+  await p4.keyboard.type('In order to make a decision, I did a mistake.', { delay: 3 });
+  await p4.waitForFunction(() => {
+    const b = document.querySelector('grammarlens-root')?.shadowRoot?.querySelector('.gl-badge');
+    return b && /^\d+$/.test(b.textContent) && Number(b.textContent) >= 2;
+  }, null, { timeout: 25000 }).catch(() => {});
+  const u4 = await p4.evaluate(() => {
+    const ta = document.getElementById('ta').getBoundingClientRect();
+    const r = [...document.querySelector('grammarlens-root').shadowRoot.querySelectorAll('.gl-u')]
+      .map((u) => u.getBoundingClientRect()).find((b) => b.top > ta.top && b.top < ta.bottom);
+    return r && { x: r.x, y: r.y, w: r.width };
+  });
+  if (u4) await p4.mouse.click(u4.x + Math.min(20, u4.w / 2), u4.y - 6);
+  await p4.waitForSelector('.gl-card .gl-rw', { timeout: 3000 }).catch(() => {});
+  const ins = await p4.locator('.gl-card .gl-diff ins').allTextContents();
+  ok(ins.includes('To decide,') || ins.includes('To decide'), 'card shows the whole sentence rewritten: ' + JSON.stringify(ins));
+  await p4.waitForTimeout(200);
+  await shot(p4, '08-rewrite');
+  await p4.locator('.gl-card .gl-rw-use').click().catch(() => {});
+  ok((await p4.inputValue('#ta')) === 'To decide, I made a mistake.', '"Use this sentence" applies every fix at once: ' + (await p4.inputValue('#ta')));
+
+  const tone = await sw.evaluate(async () => {
+    const txt = "I don't think so. But we're gonna try.";
+    const ids = async () => (await GL.api.check(txt, await GL.settings.get())).matches.map((m) => m.ruleId);
+    const before = await ids();
+    const s = await GL.settings.get();
+    s.tone = 'formal';
+    await chrome.storage.local.set({ settings: s });
+    const after = await ids();
+    s.tone = 'default';
+    await chrome.storage.local.set({ settings: s });
+    return { before, after };
+  });
+  ok(!tone.before.includes('EN_CONTRACTION') && tone.after.includes('EN_CONTRACTION') && tone.after.includes('EN_INFORMAL'), 'formal tone adds contraction / informal-word hints: ' + tone.after.join(','));
+  await opt.reload();
+  await opt.selectOption('select[data-key=tone]', 'formal');
+  await opt.waitForTimeout(300);
+  ok((await getSettings()).tone === 'formal', 'tone can be chosen on the options page');
+  await opt.uncheck('input[data-key=synonyms]');
+  await opt.waitForTimeout(300);
+  ok((await getSettings()).synonyms === false, 'synonyms can be switched off');
+  await p4.waitForTimeout(300);
+  await p4.click('#ta');
+  await p4.keyboard.press('Control+a');
+  await p4.keyboard.type('Important results came in.', { delay: 3 });
+  await p4.waitForTimeout(800);
+  await p4.mouse.dblclick(ta4.x + 11 + 30, ta4.y + 11 + 12);
+  await p4.waitForTimeout(800);
+  ok((await p4.locator('.gl-card-syn').count()) === 0, 'no synonym card when the option is off');
+  await setSettings({ tone: 'default', synonyms: true });
+
   await ctx.close();
   srv.close();
   console.log(failures ? `\n${failures} check(s) FAILED` : '\nALL CHECKS PASSED');

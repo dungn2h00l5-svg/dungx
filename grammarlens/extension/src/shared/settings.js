@@ -13,6 +13,8 @@
     showBadge: true, // small round button inside text fields
     checkContentEditable: true, // rich editors (Gmail, Facebook, Notion...)
     picky: false, // more style suggestions (engine + LanguageTool "picky" level)
+    tone: 'default', // 'default' | 'formal' – formal also flags contractions and informal words
+    synonyms: true, // double-click a word to see synonyms
     uiLanguage: 'vi', // 'vi' | 'en' | 'auto'
     language: 'auto', // text language: 'auto', 'vi' or a LanguageTool code such as 'en-US'
     motherTongue: '', // helps LanguageTool find "false friends"

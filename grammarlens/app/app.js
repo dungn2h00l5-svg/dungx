@@ -11,10 +11,11 @@
   const card = $('card');
   const langSel = $('lang');
   const pickyEl = $('picky');
+  const toneSel = $('tone');
   const statusEl = $('status');
 
   /* ---------- storage ---------- */
-  const KEY = { text: 'gl.app.text', dict: 'gl.app.dict', ignored: 'gl.app.ignored', lang: 'gl.app.lang', ui: 'gl.app.ui', picky: 'gl.app.picky' };
+  const KEY = { text: 'gl.app.text', dict: 'gl.app.dict', ignored: 'gl.app.ignored', lang: 'gl.app.lang', ui: 'gl.app.ui', picky: 'gl.app.picky', tone: 'gl.app.tone' };
   const store = {
     get(k, d) {
       try {
@@ -56,8 +57,8 @@
     add: ['Thêm', 'Add'],
     resetIgnored: ['Hiện lại các lỗi đã bỏ qua', 'Show ignored issues again'],
     foot: [
-      'GrammarLens chạy hoàn toàn trên máy bạn, không cần mạng. Từ điển tiếng Anh: Hunspell en_US (MIT/BSD) · tần suất từ: wordfreq (CC BY-SA 4.0) · dạng từ: LemmInflect (MIT).',
-      'GrammarLens runs entirely on your device, no network needed. English dictionary: Hunspell en_US (MIT/BSD) · word frequencies: wordfreq (CC BY-SA 4.0) · word forms: LemmInflect (MIT).',
+      'GrammarLens chạy hoàn toàn trên máy bạn, không cần mạng. Từ điển tiếng Anh: Hunspell en_US (MIT/BSD) · tần suất từ: wordfreq (CC BY-SA 4.0) · dạng từ: LemmInflect (MIT) · từ đồng nghĩa: WordNet 3.0 (Princeton).',
+      'GrammarLens runs entirely on your device, no network needed. English dictionary: Hunspell en_US (MIT/BSD) · word frequencies: wordfreq (CC BY-SA 4.0) · word forms: LemmInflect (MIT) · synonyms: WordNet 3.0 (Princeton).',
     ],
     ignore: ['Bỏ qua', 'Ignore'],
     addDict: ['Thêm vào từ điển', 'Add to dictionary'],
@@ -83,6 +84,23 @@
     close: ['Đóng', 'Close'],
     tipOpen: ['Mở file .txt hoặc .md (Ctrl+O)', 'Open a .txt or .md file (Ctrl+O)'],
     tipSave: ['Tải văn bản về máy dạng .txt (Ctrl+S)', 'Download the text as .txt (Ctrl+S)'],
+    tone: ['Văn phong', 'Tone'],
+    toneDefault: ['Thông thường', 'Neutral'],
+    toneFormal: ['Trang trọng / học thuật', 'Formal / academic'],
+    synHint: ['Mẹo: nhấp đúp vào một từ để xem từ đồng nghĩa có thể thay thế.', 'Tip: double-click a word to see synonyms.'],
+    synTitle: ['Từ đồng nghĩa', 'Synonyms'],
+    synNone: ['Chưa có từ đồng nghĩa cho “{w}”.', 'No synonyms for “{w}”.'],
+    synSource: ['Chọn một từ để thay. Nguồn: danh sách chọn lọc của GrammarLens, WordNet (tiếng Anh).', 'Pick a word to replace it. Sources: GrammarLens list, WordNet (English).'],
+    rewriteTitle: ['Viết lại câu', 'Rewrite sentences'],
+    rewriteHelp: ['Câu có từ hai gợi ý trở lên được viết lại hoàn chỉnh để bạn so sánh.', 'Sentences with two or more suggestions, rewritten in full.'],
+    rewriteNone: ['Chưa có câu nào cần viết lại.', 'No sentence to rewrite.'],
+    rewriteApply: ['Dùng câu này', 'Use this sentence'],
+    rewriteCard: ['Cả câu sau khi sửa', 'Whole sentence, fixed'],
+    readability: ['Độ dễ đọc', 'Readability'],
+    avgLen: ['TB {n} từ/câu', 'avg {n} words/sentence'],
+    avgLenVi: ['TB {n} tiếng/câu', 'avg {n} syllables/sentence'],
+    longN: ['{n} câu quá dài', '{n} long sentences'],
+    tipLong: ['Câu quá dài (tô vàng) khó đọc; nên tách thành 2–3 câu.', 'Long sentences (highlighted) are hard to read; split them.'],
     tipFixAll: ['Thay mọi lỗi đang hiển thị bằng gợi ý đầu tiên (Ctrl+Z để hoàn tác)', 'Replace every listed issue with its first suggestion (Ctrl+Z to undo)'],
   };
 
@@ -108,19 +126,19 @@
   const SAMPLE = {
     vi:
       'Hôm nay tôi đi học muộn vì xe bị hỏng giữa đường. Tôi không biết sử lý thế nào nên đã gọi cho bạn. ' +
-      'Chúng ta cần giử gìn thói quen tốt và luôn sẳn sàng giúp đỡ người khác.\n\n' +
+      'Chúng ta cần giử gìn thói quen tốt và luôn sẳn sàng giúp đỡ người khác. Qua bài học này đã cho thấy mình ko nên chủ quan.\n\n' +
       'This are a test sentense. She go to school every days and I has two cat. ' +
-      'Please recieve it untill tomorow, because there is alot of work.',
+      'Please recieve it untill tomorow, because there is alot of work. In order to make a decision, I did a mistake and felt very tired.',
     en:
       'This are a test sentense. She go to school every days and I has two cat. ' +
-      'Please recieve it untill tomorow, because there is alot of work.\n\n' +
+      'Please recieve it untill tomorow, because there is alot of work. In order to make a decision, I did a mistake and felt very tired.\n\n' +
       'Hôm nay tôi đi học muộn vì xe bị hỏng giữa đường. Tôi không biết sử lý thế nào nên đã gọi cho bạn. ' +
-      'Chúng ta cần giử gìn thói quen tốt và luôn sẳn sàng giúp đỡ người khác.',
+      'Chúng ta cần giử gìn thói quen tốt và luôn sẳn sàng giúp đỡ người khác. Qua bài học này đã cho thấy mình ko nên chủ quan.',
   };
 
   let dict = store.get(KEY.dict, []);
   let ignored = new Set(store.get(KEY.ignored, []));
-  const state = { text: '', all: [], matches: [], filter: 'all', active: -1, language: null, ms: 0, ready: false };
+  const state = { text: '', all: [], matches: [], rewrites: [], stats: null, syn: null, filter: 'all', active: -1, language: null, ms: 0, ready: false };
   let timer = 0;
   let saveTimer = 0;
 
@@ -143,7 +161,8 @@
     const t0 = performance.now();
     let r;
     try {
-      r = E.check(text, { language: langSel.value, uiLang: ui, dictionary: dict, picky: pickyEl.checked });
+      r = E.check(text, { language: langSel.value, uiLang: ui, dictionary: dict, picky: pickyEl.checked, tone: toneSel.value });
+      state.stats = E.stats(text, { language: langSel.value, uiLang: ui });
     } catch (err) {
       console.error(err);
       setStatus('⚠ ' + err.message, '');
@@ -160,7 +179,9 @@
       reps: m.replacements.map((x) => x.value).slice(0, 6),
       rule: m.rule.id,
       kind: kindOf(m.rule.issueType),
+      rewrite: m.rewrite || null,
     }));
+    state.rewrites = r.rewrites || [];
     filterIgnored();
     state.active = -1;
     hideCard();
@@ -202,6 +223,9 @@
         .map((m) => (m.offset > oldEnd ? Object.assign({}, m, { offset: m.offset + delta }) : m));
     state.all = shift(state.all);
     state.matches = shift(state.matches);
+    state.rewrites = shift(state.rewrites);
+    if (state.stats) state.stats.long = shift(state.stats.long);
+    state.syn = null;
     state.text = nv;
     state.active = -1;
     hideCard();
@@ -215,20 +239,119 @@
   function render() {
     renderBackdrop();
     renderList();
+    renderRewrites();
     renderStats();
   }
 
   function renderBackdrop() {
     const text = ta.value;
+    // long sentences get a pale background (like Hemingway); boundaries: [pos, open?]
+    const bounds = [];
+    if (state.stats && (state.filter === 'all' || state.filter === 'style'))
+      for (const l of state.stats.long) bounds.push([l.offset, true, l.veryLong], [l.offset + l.length, false]);
     let html = '';
     let pos = 0;
-    state.matches.forEach((m, i) => {
-      if (m.offset < pos || !visible(m)) return;
-      const cls = m.kind + (i === state.active ? ' active' : '') + (m.text.trim() === '' ? ' space' : '');
-      html += esc(text.slice(pos, m.offset)) + '<mark class="' + cls + '" data-i="' + i + '">' + esc(text.substr(m.offset, m.length)) + '</mark>';
-      pos = m.offset + m.length;
-    });
-    bd.innerHTML = html + esc(text.slice(pos)) + '\n\n';
+    let bi = 0;
+    let open = false;
+    const plain = (to) => {
+      while (bi < bounds.length && bounds[bi][0] <= to) {
+        const b = bounds[bi++];
+        if (b[0] < pos) continue;
+        html += esc(text.slice(pos, b[0]));
+        pos = b[0];
+        if (b[1] && !open) {
+          html += '<span class="long' + (b[2] ? ' very' : '') + '">';
+          open = true;
+        } else if (!b[1] && open) {
+          html += '</span>';
+          open = false;
+        }
+      }
+      html += esc(text.slice(pos, to));
+      pos = to;
+    };
+    const items = [];
+    state.matches.forEach((m, i) => visible(m) && items.push({ offset: m.offset, length: m.length, i, m }));
+    const syn = state.syn;
+    const list = syn ? items.filter((x) => x.offset + x.length <= syn.offset || x.offset >= syn.offset + syn.length) : items;
+    if (syn) list.push({ offset: syn.offset, length: syn.length, syn: true });
+    list.sort((a, b) => a.offset - b.offset);
+    for (const it of list) {
+      if (it.offset < pos) continue;
+      plain(it.offset);
+      const body = esc(text.substr(it.offset, it.length));
+      if (it.syn) html += '<mark class="syn" data-syn="1">' + body + '</mark>';
+      else {
+        const m = it.m;
+        const cls = m.kind + (it.i === state.active ? ' active' : '') + (m.text.trim() === '' ? ' space' : '');
+        html += '<mark class="' + cls + '" data-i="' + it.i + '">' + body + '</mark>';
+      }
+      pos = it.offset + it.length;
+    }
+    plain(text.length);
+    if (open) html += '</span>';
+    bd.innerHTML = html + '\n\n';
+    syncScroll();
+  }
+
+  /** Word-level difference between two sentences, as HTML with <del> and <ins>. */
+  function diffHtml(a, b) {
+    // words keep their trailing spaces, so a change reads as one block (“In order to” → “To”)
+    const A = a.match(/\s*\S+\s*/g) || [];
+    const B = b.match(/\s*\S+\s*/g) || [];
+    const same = (x, y) => x.trim() === y.trim();
+    const n = A.length;
+    const m = B.length;
+    const L = Array.from({ length: n + 1 }, () => new Array(m + 1).fill(0));
+    for (let i = n - 1; i >= 0; i--) for (let j = m - 1; j >= 0; j--) L[i][j] = same(A[i], B[j]) ? L[i + 1][j + 1] + 1 : Math.max(L[i + 1][j], L[i][j + 1]);
+    let i = 0;
+    let j = 0;
+    let out = '';
+    let del = '';
+    let ins = '';
+    const wrap = (tag, x) => {
+      const lead = x.match(/^\s*/)[0];
+      const tail = x.match(/\s*$/)[0];
+      return esc(lead) + '<' + tag + '>' + esc(x.trim()) + '</' + tag + '>' + esc(tail);
+    };
+    const flush = () => {
+      if (del.trim()) out += wrap('del', del) + (ins.trim() && !/\s$/.test(del) ? ' ' : '');
+      if (ins.trim()) out += wrap('ins', ins);
+      del = ins = '';
+    };
+    while (i < n || j < m) {
+      if (i < n && j < m && same(A[i], B[j])) {
+        flush();
+        out += esc(B[j]);
+        i++;
+        j++;
+      } else if (j < m && (i >= n || L[i][j + 1] >= L[i + 1][j])) ins += B[j++];
+      else del += A[i++];
+    }
+    flush();
+    return out;
+  }
+
+  function renderRewrites() {
+    const box = $('rewrites');
+    $('rwCount').textContent = state.rewrites.length;
+    box.innerHTML = state.rewrites.length
+      ? state.rewrites
+          .map(
+            (r, k) =>
+              '<li class="rw" data-k="' + k + '"><div class="diff">' + diffHtml(r.original, r.value) + '</div>' +
+              '<button class="rw-apply" data-k="' + k + '">' + esc(T('rewriteApply')) + '</button></li>'
+          )
+          .join('')
+      : '<li class="none">' + esc(T('rewriteNone')) + '</li>';
+  }
+
+  function applyRewrite(r) {
+    if (!r || ta.value.substr(r.offset, r.length) !== r.original) return check();
+    const top = ta.scrollTop;
+    hideCard();
+    replaceRange(r.offset, r.offset + r.length, r.value);
+    ta.scrollTop = top;
     syncScroll();
   }
 
@@ -281,8 +404,9 @@
 
   function renderStats() {
     const text = ta.value;
-    const words = (text.match(/[\p{L}\p{N}]+(?:['’\-][\p{L}\p{N}]+)*/gu) || []).length;
-    const sentences = (text.match(/[^.!?…\n]*\p{L}[^.!?…\n]*(?:[.!?…]+|\n|$)/gu) || []).length;
+    const st = state.stats;
+    const words = st ? st.words : (text.match(/[\p{L}\p{N}]+(?:['’\-][\p{L}\p{N}]+)*/gu) || []).length;
+    const sentences = st ? st.sentences : 0;
     const minutes = Math.max(1, Math.round(words / 200));
     const parts = [
       '<span><b>' + words.toLocaleString() + '</b> ' + T('words') + '</span>',
@@ -290,6 +414,14 @@
       '<span><b>' + sentences.toLocaleString() + '</b> ' + T('sentences') + '</span>',
       '<span>~<b>' + (words ? minutes : 0) + '</b> ' + T('read') + '</span>',
     ];
+    if (st && st.words && st.score != null) {
+      const cls = st.score >= 60 ? 'good' : st.score >= 40 ? 'mid' : 'bad';
+      parts.push(
+        '<span class="read ' + cls + '">' + T('readability') + ': <b>' + st.score + '/100</b> · ' + esc(st.level) + ' · ' +
+          esc(T(st.lang === 'vi' ? 'avgLenVi' : 'avgLen', { n: st.avgSentence })) + '</span>'
+      );
+      if (st.long.length) parts.push('<span class="longn" title="' + esc(T('tipLong')) + '">' + esc(T('longN', { n: st.long.length })) + '</span>');
+    }
     if (state.language && text.trim()) parts.push('<span>' + T('language') + ': <b>' + esc(state.language.name) + '</b></span>');
     $('stats').innerHTML = parts.join('');
   }
@@ -330,7 +462,12 @@
   function showCard(i) {
     const m = state.matches[i];
     if (!m) return hideCard();
+    if (state.syn) {
+      state.syn = null;
+      renderBackdrop();
+    }
     setActive(i);
+    card.dataset.mode = 'issue';
     const reps = m.reps.length
       ? m.reps.map((r, j) => '<button class="rep' + (j ? ' alt' : '') + '" data-j="' + j + '">' + esc(showRep(r)) + '</button>').join('')
       : '<span class="none">' + esc(T('noSug')) + '</span>';
@@ -341,15 +478,66 @@
       '<div class="reps">' + reps + '</div>' +
       '<div class="card-actions"><button data-act="ignore">' + esc(T('ignore')) + '</button>' +
       (m.kind === 'spelling' ? '<button data-act="dict">' + esc(T('addDict')) + '</button>' : '') +
-      '<span class="rule">' + esc(m.rule) + '</span></div>';
+      '<span class="rule">' + esc(m.rule) + '</span></div>' +
+      (m.rewrite
+        ? '<div class="card-rw"><div class="lbl">' + esc(T('rewriteCard')) + '</div><div class="diff">' +
+          diffHtml(ta.value.substr(m.rewrite.offset, m.rewrite.length), m.rewrite.value) +
+          '</div><button class="rw-apply" data-act="rewrite">' + esc(T('rewriteApply')) + '</button></div>'
+        : '');
     card.dataset.i = i;
     card.hidden = false;
     placeCard();
   }
 
+  /** Double-click on a word: show its synonyms. */
+  function showSynonyms(start, end) {
+    let r = null;
+    try {
+      r = E.synonyms(ta.value, start, end, { language: langSel.value, uiLang: ui });
+    } catch (e) {
+      console.error(e);
+    }
+    setActive(-1);
+    if (!r) {
+      const w = ta.value.slice(start, end).trim();
+      if (!w || /\s/.test(w)) return hideCard();
+      state.syn = { offset: start, length: end - start, word: w, groups: [] };
+    } else state.syn = r;
+    renderBackdrop();
+    const s = state.syn;
+    const groups = s.groups.length
+      ? s.groups
+          .map(
+            (g) =>
+              '<div class="syn-group">' + (g.label ? '<div class="lbl">' + esc(g.label) + '</div>' : '') +
+              '<div class="reps">' + g.items.map((x, j) => '<button class="rep alt" data-syn="' + esc(JSON.stringify(g.edits[j])) + '">' + esc(x) + '</button>').join('') + '</div></div>'
+          )
+          .join('')
+      : '<p class="none">' + esc(T('synNone', { w: s.word })) + '</p>';
+    card.innerHTML =
+      '<div class="card-head"><span class="kind syn">' + esc(T('synTitle')) + '</span><b class="syn-word">' + esc(s.word) + '</b>' +
+      '<button class="close" data-act="close" aria-label="' + esc(T('close')) + '">×</button></div>' +
+      groups + (s.groups.length ? '<p class="src">' + esc(T('synSource')) + '</p>' : '');
+    card.dataset.mode = 'syn';
+    card.hidden = false;
+    placeCard();
+  }
+
+  function applySynonym(json) {
+    const s = state.syn;
+    if (!s) return;
+    if (ta.value.substr(s.offset, s.length) !== s.word) return hideCard();
+    const ed = JSON.parse(json);
+    hideCard();
+    const top = ta.scrollTop;
+    replaceRange(ed.offset, ed.offset + ed.length, ed.value);
+    ta.scrollTop = top;
+    syncScroll();
+  }
+
   function placeCard() {
     if (card.hidden) return;
-    const mk = markEl(card.dataset.i);
+    const mk = card.dataset.mode === 'syn' ? bd.querySelector('mark.syn') : markEl(card.dataset.i);
     if (!mk) return hideCard();
     const r = mk.getClientRects()[0] || mk.getBoundingClientRect();
     const box = ta.getBoundingClientRect();
@@ -370,6 +558,10 @@
   function hideCard() {
     if (!card.hidden) card.hidden = true;
     if (state.active >= 0) setActive(-1);
+    if (state.syn) {
+      state.syn = null;
+      renderBackdrop();
+    }
   }
 
   /* ---------- editing ---------- */
@@ -527,6 +719,16 @@
     if (i < 0) return hideCard();
     showCard(i);
   });
+  ta.addEventListener('dblclick', () => {
+    // the browser has just selected the word under the pointer
+    setTimeout(() => {
+      let s = ta.selectionStart;
+      let e = ta.selectionEnd;
+      const v = ta.value;
+      while (e > s && /\s/.test(v[e - 1])) e--;
+      if (e > s && e - s <= 60) showSynonyms(s, e);
+    }, 0);
+  });
   ta.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') hideCard();
   });
@@ -557,7 +759,9 @@
     const i = Number(card.dataset.i);
     const btn = e.target.closest('button');
     if (!btn) return;
-    if (btn.dataset.j !== undefined) apply(i, Number(btn.dataset.j));
+    if (btn.dataset.syn !== undefined) applySynonym(btn.dataset.syn);
+    else if (btn.dataset.act === 'rewrite') applyRewrite(state.matches[i] && state.matches[i].rewrite && Object.assign({ original: ta.value.substr(state.matches[i].rewrite.offset, state.matches[i].rewrite.length) }, state.matches[i].rewrite));
+    else if (btn.dataset.j !== undefined) apply(i, Number(btn.dataset.j));
     else if (btn.dataset.act === 'ignore') ignore(i);
     else if (btn.dataset.act === 'dict') addWord(state.matches[i] && state.matches[i].text);
     else if (btn.dataset.act === 'close') hideCard();
@@ -570,6 +774,18 @@
     if (sug) return apply(Number(sug.dataset.i), Number(sug.dataset.j));
     const li = e.target.closest('.issue');
     if (li) reveal(Number(li.dataset.i));
+  });
+
+  $('rewrites').addEventListener('click', (e) => {
+    const b = e.target.closest('.rw-apply');
+    if (b) return applyRewrite(state.rewrites[Number(b.dataset.k)]);
+    const li = e.target.closest('.rw');
+    if (li) {
+      const r = state.rewrites[Number(li.dataset.k)];
+      if (!r) return;
+      ta.focus({ preventScroll: true });
+      ta.setSelectionRange(r.offset, r.offset + r.length);
+    }
   });
 
   $('chips').addEventListener('click', (e) => {
@@ -615,6 +831,10 @@
     store.set(KEY.lang, langSel.value);
     check();
   });
+  toneSel.addEventListener('change', () => {
+    store.set(KEY.tone, toneSel.value);
+    check();
+  });
   pickyEl.addEventListener('change', () => {
     store.set(KEY.picky, pickyEl.checked);
     check();
@@ -652,6 +872,7 @@
   /* ---------- start ---------- */
   langSel.value = store.get(KEY.lang, 'auto');
   pickyEl.checked = !!store.get(KEY.picky, false);
+  toneSel.value = store.get(KEY.tone, 'default') === 'formal' ? 'formal' : 'default';
   applyStrings();
   renderDict();
   const saved = store.get(KEY.text, null);

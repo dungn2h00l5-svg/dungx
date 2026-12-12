@@ -154,7 +154,26 @@
       uiLang: GL.i18n.lang === 'en' ? 'en' : 'vi',
       dictionary: s.dictionary || [],
       picky: !!s.picky,
+      tone: s.tone === 'formal' ? 'formal' : 'default',
     });
+  }
+
+  /**
+   * Synonyms for the word between start and end (offsets in text). Works in every
+   * server mode because it never needs the network. Each edit also carries the
+   * original text so the page can check it is still there before replacing.
+   */
+  function synonyms(text, start, end, s, langCode) {
+    if (!ENGINE || typeof ENGINE.synonyms !== 'function') return { ok: false, error: 'no engine' };
+    const res = ENGINE.synonyms(text, start, end, {
+      language: engineLanguage(langCode || s.language),
+      uiLang: GL.i18n.lang === 'en' ? 'en' : 'vi',
+    });
+    if (!res) return { ok: true, result: null };
+    for (const g of res.groups) {
+      g.edits = g.edits.map((ed) => Object.assign({}, ed, { text: text.substr(ed.offset, ed.length) }));
+    }
+    return { ok: true, result: res };
   }
 
   function isVietnamese(str) {
@@ -306,5 +325,5 @@
     return FALLBACK_LANGUAGES;
   }
 
-  GL.api = { check, test, languages, planChunks, baseUrl, engineLanguage };
+  GL.api = { check, synonyms, test, languages, planChunks, baseUrl, engineLanguage };
 })(globalThis);

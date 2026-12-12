@@ -129,14 +129,75 @@ const settle = (page) => page.waitForFunction(() => document.getElementById('sta
   ok((await page.inputValue('#text')) === 'Tôi rất vui. I has it.', 'text restored after reload');
   ok((await page.textContent('#dictList')).includes('Brexitt'), 'dictionary kept after reload');
 
-  console.log('[8] large text stays responsive');
+  console.log('[8] synonyms (double-click), sentence rewrite, tone, readability');
+  await page.fill('#text', 'This is an important point. In order to make a decision, we need a large number of people.');
+  await settle(page);
+  const wordPos = await page.evaluate((word) => {
+    const bd = document.getElementById('backdrop');
+    const walker = document.createTreeWalker(bd, NodeFilter.SHOW_TEXT);
+    let n;
+    while ((n = walker.nextNode())) {
+      const i = n.data.indexOf(word);
+      if (i < 0) continue;
+      const r = document.createRange();
+      r.setStart(n, i);
+      r.setEnd(n, i + word.length);
+      const b = r.getBoundingClientRect();
+      return { x: b.left + b.width / 2, y: b.top + b.height / 2 };
+    }
+    return null;
+  }, 'important');
+  await page.mouse.dblclick(wordPos.x, wordPos.y);
+  await page.waitForSelector('#card:not([hidden]) .syn-group');
+  const syns = await page.$$eval('#card .syn-group .rep', (b) => b.map((x) => x.textContent));
+  ok(syns.includes('significant') && syns.includes('crucial'), 'double-click shows synonyms: ' + syns.slice(0, 5).join(', '));
+  ok((await page.$$('.backdrop mark.syn')).length === 1, 'the word is highlighted while the card is open');
+  await shot(page, 'app-synonyms');
+  await page.click('#card .syn-group .rep:text-is("significant")');
+  ok((await page.inputValue('#text')).startsWith('This is a significant point.'), 'synonym applied and “an” changed to “a”');
+  await settle(page);
+  ok((await page.textContent('#rwCount')) === '1', 'one sentence offered for rewriting');
+  const ins = await page.$$eval('#rewrites .diff ins', (e) => e.map((x) => x.textContent.trim()));
+  const del = await page.$$eval('#rewrites .diff del', (e) => e.map((x) => x.textContent.trim()));
+  ok(ins.join('|') === 'To decide,|many' && del.join('|') === 'In order to make a decision,|a large number of', 'rewrite shows what changes: −' + del.join(', ') + ' +' + ins.join(', '));
+  await page.click('.issue:has(s:text-is("In order to")) .m');
+  ok(await page.isVisible('#card .card-rw'), 'issue card also offers the whole-sentence rewrite');
+  await shot(page, 'app-rewrite');
+  await page.click('#rewrites .rw-apply');
+  ok((await page.inputValue('#text')) === 'This is a significant point. To decide, we need many people.', 'rewrite applied');
+  await settle(page);
+  await page.fill('#text', "I don't think it's gonna work. But we can find out more.");
+  await settle(page);
+  const neutral = (await issueTexts(page)).length;
+  await page.selectOption('#tone', 'formal');
+  await settle(page);
+  const formal = await issueTexts(page);
+  ok(neutral === 0 && formal.includes("don't") && formal.includes('gonna') && formal.includes('But'), 'formal tone flags contractions and informal words: ' + formal.join(', '));
+  await page.selectOption('#tone', 'default');
+  const longText = 'The company, which was founded in 1998 by two former bank employees who wanted to make financial services easier to use for small businesses in rural areas, has grown steadily over the past two decades and now serves customers in more than thirty provinces across the country.';
+  await page.fill('#text', longText);
+  await settle(page);
+  ok((await page.$$('.backdrop span.long')).length === 1, 'long sentence highlighted');
+  ok(/Độ dễ đọc: \d+\/100/.test(await page.textContent('#stats')) && (await page.textContent('#stats')).includes('1 câu quá dài'), 'readability score and long-sentence count in the status bar');
+  await page.fill('#text', 'Việc này rất quan trọng với chúng ta.');
+  await settle(page);
+  const viPos = await page.evaluate(() => {
+    const ta = document.getElementById('text');
+    return ta.value.indexOf('trọng');
+  });
+  await page.$eval('#text', (ta, o) => { ta.focus(); ta.setSelectionRange(o, o + 5); ta.dispatchEvent(new MouseEvent('dblclick', { bubbles: true })); }, viPos);
+  await page.waitForSelector('#card:not([hidden]) .syn-group');
+  ok((await page.textContent('#card .syn-word')) === 'quan trọng' && (await page.textContent('#card .syn-group')).includes('thiết yếu'), 'Vietnamese: whole word “quan trọng” → thiết yếu…');
+  await page.keyboard.press('Escape');
+
+  console.log('[9] large text stays responsive');
   const big = Array(200).fill('Hôm nay trời đẹp và tôi đi dạo trong công viên. The weather is nice and I walk in the park.').join('\n');
   await page.fill('#text', big);
   await settle(page);
   const ms = Number((await page.textContent('#status')).match(/\d+/)[0]);
   ok(ms < 1000, `${big.length} characters checked in ${ms} ms`);
 
-  console.log('[9] phone layout');
+  console.log('[10] phone layout');
   const phone = await browser.newContext(Object.assign({}, devices['iPhone 13']));
   const p2 = await phone.newPage();
   p2.on('pageerror', (e) => errors.push(e.message));

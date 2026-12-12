@@ -20,6 +20,8 @@
   .gl-spelling { --gl-c: #e5484d; }
   .gl-grammar { --gl-c: #f59e0b; }
   .gl-style { --gl-c: #3b82f6; }
+  .gl-synonym { --gl-c: #7c3aed; }
+  .gl-hl.gl-synonym { opacity: .2; }
 
   .gl-badge { position: fixed; box-sizing: border-box; width: 22px; height: 22px; border-radius: 50%; border: 2px solid #fff;
     display: flex; align-items: center; justify-content: center; cursor: pointer; pointer-events: auto; user-select: none;
@@ -190,6 +192,19 @@
     place(card, anchor, 'card');
   }
 
+  /** Synonym card for a double-clicked word (res = GLEngine.synonyms result). */
+  function showSynonyms(owner, res, anchor, handlers) {
+    hideCard();
+    ensure();
+    card = el('div', 'gl-card gl-card-syn');
+    card.setAttribute('role', 'dialog');
+    card.appendChild(GL.issueUI.buildSynonyms(res, handlers));
+    stopFocusSteal(card);
+    stage.appendChild(card);
+    cardOwner = owner;
+    place(card, anchor, 'card');
+  }
+
   function hideCard() {
     if (card) card.remove();
     const owner = cardOwner;
@@ -285,6 +300,7 @@
     createLayer,
     setBadge,
     showCard,
+    showSynonyms,
     hideCard,
     cardOwner: () => cardOwner,
     showPanel,

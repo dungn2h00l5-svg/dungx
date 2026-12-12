@@ -9,6 +9,7 @@ following sources:
 | Hunspell en_US dictionary (SCOWL, version 2020.12.07), via the `dictionary-en` 4.0.0 package | list of valid English words | http://wordlist.sourceforge.net · https://github.com/wooorm/dictionaries | MIT AND BSD (full notice below) |
 | wordfreq 3.1.1 | how common each English word and Vietnamese syllable is (ranking suggestions, deciding what looks like a typo) | https://github.com/rspeer/wordfreq | data: CC BY-SA 4.0 |
 | LemmInflect 0.2.3 | English verb, noun and adjective forms (go → goes/went/gone …) | https://github.com/bjascob/LemmInflect | MIT |
+| Princeton WordNet 3.0 (the copy shipped with NLTK data), via `tools/build_thesaurus.py` | English synonyms for words that are not in the hand-picked list (`engine/data/thes-en.js`) | https://wordnet.princeton.edu | WordNet 3.0 licence (free to use, copy and distribute; full text below) |
 
 **wordfreq attribution (CC BY-SA 4.0).** wordfreq data is © Robyn Speer, licensed under
 Creative Commons Attribution-ShareAlike 4.0 (https://creativecommons.org/licenses/by-sa/4.0/).
@@ -17,8 +18,55 @@ It is built from Wikipedia, OpenSubtitles, SUBTLEX, Google Books Ngrams, Common 
 GrammarLens only stores rounded frequency values derived from it (`engine/data/*.js`);
 those derived values are shared under the same CC BY-SA 4.0 licence.
 
+The hand-picked synonym lists in `engine/data/thes-core.js` (English and Vietnamese) and the
+style rules (`engine/src/en-style.js`, `engine/src/vi-style.js`) are original GrammarLens work.
+
 No Vietnamese dictionary under GPL was used: the Vietnamese syllable checker is built from
 the rules of Vietnamese spelling plus the wordfreq frequencies above.
+
+---
+
+## Princeton WordNet 3.0 – original licence text
+
+`engine/data/thes-en.js` contains synonym sets and short glosses derived from WordNet 3.0
+(filtered and shortened by GrammarLens). The WordNet licence requires this notice on all copies:
+
+```
+WordNet Release 3.0
+
+This software and database is being provided to you, the LICENSEE, by
+Princeton University under the following license.  By obtaining, using
+and/or copying this software and database, you agree that you have
+read, understood, and will comply with these terms and conditions.:
+
+Permission to use, copy, modify and distribute this software and
+database and its documentation for any purpose and without fee or
+royalty is hereby granted, provided that you agree to comply with
+the following copyright notice and statements, including the disclaimer,
+and that the same appear on ALL copies of the software, database and
+documentation, including modifications that you make for internal
+use or for distribution.
+
+WordNet 3.0 Copyright 2006 by Princeton University.  All rights reserved.
+
+THIS SOFTWARE AND DATABASE IS PROVIDED "AS IS" AND PRINCETON
+UNIVERSITY MAKES NO REPRESENTATIONS OR WARRANTIES, EXPRESS OR
+IMPLIED.  BY WAY OF EXAMPLE, BUT NOT LIMITATION, PRINCETON
+UNIVERSITY MAKES NO REPRESENTATIONS OR WARRANTIES OF MERCHANT-
+ABILITY OR FITNESS FOR ANY PARTICULAR PURPOSE OR THAT THE USE
+OF THE LICENSED SOFTWARE, DATABASE OR DOCUMENTATION WILL NOT
+INFRINGE ANY THIRD PARTY PATENTS, COPYRIGHTS, TRADEMARKS OR
+OTHER RIGHTS.
+
+The name of Princeton University or Princeton may not be used in
+advertising or publicity pertaining to distribution of the software
+and/or database.  Title to copyright in this software, database and
+any associated documentation shall at all times remain with
+Princeton University and LICENSEE agrees to preserve same.
+```
+
+George A. Miller (1995). WordNet: A Lexical Database for English. Communications of the ACM 38(11): 39–41.
+Christiane Fellbaum (1998, ed.) WordNet: An Electronic Lexical Database. Cambridge, MA: MIT Press.
 
 ---
 

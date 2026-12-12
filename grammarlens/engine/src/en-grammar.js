@@ -1016,4 +1016,41 @@
   };
   G.lex = lex;
   G.vowelSound = vowelSound;
+  G.ctxOf = ctxOf;
+  G.tags = tags;
+  G.isNounSg = isNounSg;
+  G.isNounPl = isNounPl;
+  /** Regular English inflection for verbs that are not in the lexicon. */
+  function regular(base, tag) {
+    const b = base;
+    const cvc = /[^aeiou][aeiou][bdgmnprt]$/.test(b) && b.length <= 4;
+    if (tag === 'VBZ') return /(s|x|z|ch|sh)$/.test(b) ? b + 'es' : /[^aeiou]y$/.test(b) ? b.slice(0, -1) + 'ies' : b + 's';
+    if (tag === 'VBG') return /ie$/.test(b) ? b.slice(0, -2) + 'ying' : /[^e]e$/.test(b) ? b.slice(0, -1) + 'ing' : cvc ? b + b.slice(-1) + 'ing' : b + 'ing';
+    if (tag === 'VBD' || tag === 'VBN') return /e$/.test(b) ? b + 'd' : /[^aeiou]y$/.test(b) ? b.slice(0, -1) + 'ied' : cvc ? b + b.slice(-1) + 'ed' : b + 'ed';
+    return b;
+  }
+  /** Put a verb (or a phrase that starts with a verb: "carry out") into the form `tag`. */
+  G.verbForm = function (phrase, tag) {
+    if (!tag || tag === 'VB' || tag === 'VBP') return phrase;
+    const parts = phrase.split(' ');
+    const b = parts[0];
+    let f;
+    if (b === 'be') f = { VBD: 'was', VBN: 'been', VBG: 'being', VBZ: 'is' }[tag];
+    else if (b === 'have') f = { VBD: 'had', VBN: 'had', VBG: 'having', VBZ: 'has' }[tag];
+    else if (b === 'do') f = { VBD: 'did', VBN: 'done', VBG: 'doing', VBZ: 'does' }[tag];
+    else {
+      const v = lex().verbs.get(b);
+      if (v) f = { VBD: v.past, VBN: v.pp, VBG: v.ing, VBZ: v.s }[tag];
+    }
+    parts[0] = f || regular(b, tag);
+    return parts.join(' ');
+  };
+  /** Plural of a noun (or of the last word of a noun phrase: "staff member" -> "staff members"). */
+  G.plural = function (phrase) {
+    const parts = phrase.split(' ');
+    const w = parts[parts.length - 1];
+    const pl = lex().nouns.get(w);
+    parts[parts.length - 1] = pl && pl !== w ? pl : lex().uncountable.has(w) ? w : /(s|x|z|ch|sh)$/.test(w) ? w + 'es' : /[^aeiou]y$/.test(w) ? w.slice(0, -1) + 'ies' : w + 's';
+    return parts.join(' ');
+  };
 })(typeof globalThis !== 'undefined' ? globalThis : this);

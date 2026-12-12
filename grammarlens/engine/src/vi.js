@@ -344,6 +344,10 @@ kỹ niệm>kỷ niệm|kĩ niệm>kỉ niệm|vẩn còn>vẫn còn|vẩn là>v
 dỡ dang>dở dang|bản lỉnh>bản lĩnh|triễn vọng>triển vọng|phát triễn>phát triển|kiễm tra>kiểm tra|giãng viên>giảng viên|giãng dạy>giảng dạy|lẻ ra>lẽ ra|lẻ phải>lẽ phải|vủ trụ>vũ trụ
 kỹ lưởng>kỹ lưỡng|kĩ lưởng>kĩ lưỡng|sữ dụng>sử dụng|hửu ích>hữu ích|tưởng tượn>tưởng tượng|trưỡng thành>trưởng thành|hưỡng thụ>hưởng thụ|phần thưỡng>phần thưởng|giải thưỡng>giải thưởng
 cỗ vũ>cổ vũ|cỗ động>cổ động|bỗ ích>bổ ích|xin lổi>xin lỗi|chặt chẻ>chặt chẽ|mạnh mẻ>mạnh mẽ|vui vẽ>vui vẻ|mới mẽ>mới mẻ|lỏng lẽo>lỏng lẻo|vẽ vang>vẻ vang|vẻ tranh>vẽ tranh
+thăm quan>tham quan|tham quang>tham quan|dành chiến thắng>giành chiến thắng|dành giải>giành giải|dành độc lập>giành độc lập|dành quyền>giành quyền|giành cho>dành cho|giành thời gian>dành thời gian|giành tặng>dành tặng|giành riêng>dành riêng
+chín mùi>chín muồi|bàng quang với>bàng quan với|thái độ bàng quang>thái độ bàng quan|cập nhập>cập nhật|đọc giả>độc giả|khẩn chương>khẩn trương|chàn lan>tràn lan|trao dồi>trau dồi|trao chuốt>trau chuốt
+đột suất>đột xuất|suất chúng>xuất chúng|dành mạch>rành mạch|chắc lọc>chắt lọc|sán lạn>xán lạn|xán lạng>xán lạn|khinh xuất>khinh suất|xem sét>xem xét|sét xử>xét xử|sét nghiệm>xét nghiệm|xét đánh>sét đánh
+xuyên xuốt>xuyên suốt|sinh xôi>sinh sôi|xuống xắc>xuống sắc
 vỉ mô>vĩ mô|vỉ đại>vĩ đại|vĩnh viển>vĩnh viễn|vỉnh viễn>vĩnh viễn|kỉ lục>kỷ lục|giử gìn>giữ gìn|mảnh liệt>mãnh liệt|mãnh mai>mảnh mai|cỗ điển>cổ điển|tiễu thuyết>tiểu thuyết|tỉ mĩ>tỉ mỉ|sáng lạng>xán lạn|sáng lạn>xán lạn|lãng mạng>lãng mạn|khuyết khích>khuyến khích
 `;
   const SINGLE = { chổ: 'chỗ', nhửng: 'những', giửa: 'giữa', sẳn: 'sẵn', hảy: 'hãy', lổi: 'lỗi', nghỉa: 'nghĩa', mổi: 'mỗi', đuợc: 'được', nguời: 'người', cuả: 'của' };
@@ -391,6 +395,9 @@ vỉ mô>vĩ mô|vỉ đại>vĩ đại|vĩnh viển>vĩnh viễn|vỉnh viễn>
       out.push(E.match(Object.assign({ start: T[a].start, end: T[b].end }, o)));
       for (let k = a; k <= b; k++) T[k].done = true;
     };
+
+    const ctx = { T, n, isW, push, opts: opts || {}, sent, para };
+    for (const r of V.preRules) r(ctx);
 
     // 1. curated phrases
     for (let i = 0; i < n; i++) {
@@ -564,8 +571,12 @@ vỉ mô>vĩ mô|vỉ đại>vĩ đại|vĩnh viển>vĩnh viễn|vỉnh viễn>
         replacements: [T[i - 1].text],
       });
     }
+    for (const r of V.postRules) r(ctx);
     return out;
   };
+  /** Extra rules (vi-style.js): run before / after the spelling checks with { T, n, isW, push, opts }. */
+  V.preRules = [];
+  V.postRules = [];
 
   /* ---------------- language detection helpers ---------------- */
   const PLAIN_COMMON = new Set(

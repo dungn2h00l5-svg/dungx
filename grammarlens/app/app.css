@@ -193,6 +193,14 @@ button.small { font-size: 12.5px; padding: 4px 10px; }
 .backdrop mark.active.grammar { background: rgba(245, 158, 11, 0.3); }
 .backdrop mark.active.style { background: rgba(59, 130, 246, 0.24); }
 .backdrop mark.space { padding: 0 1px; }
+.backdrop mark.syn { background: rgba(124, 58, 237, 0.18); text-decoration-line: none; border-radius: 4px; box-shadow: 0 0 0 2px rgba(124, 58, 237, 0.35); }
+.backdrop span.long { background: rgba(250, 204, 21, 0.16); border-radius: 3px; }
+.backdrop span.long.very { background: rgba(250, 204, 21, 0.28); }
+.hint { margin: 0; padding: 0 16px 10px; color: var(--muted); font-size: 12px; }
+.stats .read.good b { color: var(--ok); }
+.stats .read.mid b { color: #d97706; }
+.stats .read.bad b { color: var(--spelling); }
+.stats .longn { color: #a16207; background: rgba(250, 204, 21, 0.18); border-radius: 6px; padding: 0 6px; cursor: help; }
 
 .stats {
   display: flex;
@@ -275,6 +283,25 @@ button.small { font-size: 12.5px; padding: 4px 10px; }
 .empty.ok { color: var(--ok); font-weight: 600; }
 .empty.ok::before { content: "✓"; display: block; font-size: 30px; margin-bottom: 4px; }
 .more { color: var(--muted); text-align: center; padding: 8px; font-size: 12.5px; }
+
+/* rewritten sentences */
+.rewrites { border-top: 1px solid var(--line); padding: 12px 16px; }
+.rewrites summary { cursor: pointer; font-weight: 600; }
+.rw-help { margin: 6px 0 8px; color: var(--muted); font-size: 12.5px; }
+.rewrites ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; max-height: 260px; overflow: auto; }
+.rewrites li.rw { border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; cursor: pointer; }
+.rewrites li.rw:hover { border-color: var(--brand); }
+.rewrites li.none { color: var(--muted); font-size: 13px; }
+.diff { font-size: 13.5px; line-height: 1.55; }
+.diff del { color: var(--spelling); background: rgba(229, 72, 77, 0.08); text-decoration-thickness: 1.5px; }
+.diff ins { color: var(--ok); background: rgba(22, 163, 74, 0.1); text-decoration: none; font-weight: 600; }
+.rw-apply { margin-top: 6px; font-size: 12.5px; padding: 3px 10px; }
+.card-rw { margin-top: 10px; padding-top: 10px; border-top: 1px dashed var(--line); }
+.card-rw .lbl, .syn-group .lbl { font-size: 11.5px; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: 0.03em; margin-bottom: 4px; }
+.kind.syn { color: #7c3aed; }
+.syn-word { margin-right: auto; margin-left: 8px; font-size: 15px; }
+.syn-group { margin-top: 10px; }
+.card .src { margin: 10px 0 0; color: var(--muted); font-size: 11.5px; }
 
 .dict { border-top: 1px solid var(--line); padding: 12px 16px; }
 .dict summary { cursor: pointer; font-weight: 600; }

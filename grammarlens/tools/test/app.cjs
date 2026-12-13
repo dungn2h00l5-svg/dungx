@@ -3,6 +3,7 @@
 const path = require('path');
 const fs = require('fs');
 const { chromium, devices } = require('playwright');
+const aiMock = require('./ai-mock.cjs');
 
 const APP = 'file://' + path.resolve(__dirname, '../../app/index.html');
 const SHOTS = process.env.SHOTS || '';
@@ -208,6 +209,148 @@ const settle = (page) => page.waitForFunction(() => document.getElementById('sta
   if (SHOTS) await p2.screenshot({ path: path.join(SHOTS, 'app-phone.png') });
 
   ok(errors.length === 0, 'no errors and no network requests' + (errors.length ? ': ' + errors.join(' | ') : ''));
+
+  console.log('[11] v2.2: AI assistant (ChatGPT / Gemini / Claude, mocked – no real key)');
+  const aiCtx = await browser.newContext({ viewport: { width: 1360, height: 900 }, deviceScaleFactor: SHOTS ? 2 : 1 });
+  const fake = async (route) => {
+    const req = route.request();
+    const kind = aiMock.kindOf(new URL(req.url()).pathname);
+    let body = {};
+    try {
+      body = JSON.parse(req.postData() || '{}');
+    } catch (e) {
+      body = {};
+    }
+    const out = aiMock.answer(kind, req.headers(), body);
+    await new Promise((r) => setTimeout(r, 200));
+    await route.fulfill({ status: out.status, contentType: 'application/json', headers: { 'Access-Control-Allow-Origin': '*' }, body: JSON.stringify(out.json) });
+  };
+  await aiCtx.route('https://api.openai.com/**', fake);
+  await aiCtx.route('https://generativelanguage.googleapis.com/**', fake);
+  await aiCtx.route('https://api.anthropic.com/**', fake);
+  const ap = await aiCtx.newPage();
+  const aiErrors = [];
+  ap.on('pageerror', (e) => aiErrors.push(e.message));
+  await ap.goto(APP);
+  await ap.waitForFunction(() => window.__glReady === true);
+  await settle(ap);
+  ok(await ap.isVisible('#aiBody .ai-setup'), 'AI is off by default; the panel offers to turn it on');
+  ok(aiMock.log.length === 0, 'nothing is sent while AI is off');
+  await ap.click('#aiSettingsBtn');
+  ok(await ap.isVisible('#aiDialog'), 'AI settings dialog opens');
+  ok((await ap.$$('#aiProvider option')).length === 5, 'Off + ChatGPT, Gemini, Claude, OpenAI-compatible');
+  await ap.selectOption('#aiProvider', 'openai');
+  ok(/platform\.openai\.com/.test(await ap.getAttribute('#aiKeyLink', 'href')), '“Get an API key” links to OpenAI');
+  await ap.fill('#aiKey', 'test-key');
+  await ap.click('#aiTest');
+  await ap.waitForSelector('#aiTestResult.ok, #aiTestResult.bad', { timeout: 8000 });
+  ok(/ChatGPT/.test(await ap.textContent('#aiTestResult')), 'connection test: ' + (await ap.textContent('#aiTestResult')));
+  await ap.click('#aiSave');
+  ok(!(await ap.isVisible('#aiDialog')), 'saved and closed');
+  ok((await ap.textContent('#aiProv')) === 'ChatGPT', 'panel shows the provider');
+
+  await ap.fill('#text', 'In order to make a decision, I did a mistake. The weather is nice.');
+  await settle(ap);
+  await ap.$eval('#text', (ta) => {
+    ta.focus();
+    ta.setSelectionRange(0, 45);
+    ta.dispatchEvent(new Event('select'));
+  });
+  ok(/· 10 từ/.test(await ap.textContent('#aiScope')) && /chọn/.test(await ap.textContent('#aiScope')), 'panel acts on the selection: ' + (await ap.textContent('#aiScope')));
+  await shot(ap, 'app-ai-menu');
+  await ap.click('#aiBody [data-ai-act="improve"]');
+  await ap.waitForSelector('#aiBody [data-ai-apply]', { timeout: 8000 });
+  const aIns = await ap.$$eval('#aiBody .diff ins', (e) => e.map((x) => x.textContent.trim()));
+  ok(aIns.includes('To decide,') && aIns.includes('made'), 'AI answer shown as a diff: ' + aIns.join(', '));
+  ok((await ap.$$('#aiBody .ai-notes li')).length === 1, 'AI explains the change');
+  const r1 = aiMock.log[aiMock.log.length - 1];
+  ok(/<text>\nIn order to make a decision, I did a mistake\.\n<\/text>/.test(r1.body.messages[1].content) && r1.headers.authorization === 'Bearer test-key', 'only the selection is sent, with the key');
+  if (SHOTS) await ap.waitForTimeout(1900); // the "saved" toast fades out first
+  await shot(ap, 'app-ai');
+  await ap.click('#aiBody [data-ai-apply="0"]');
+  ok((await ap.inputValue('#text')) === 'To decide, I made a mistake. The weather is nice.', 'Replace applies it: ' + (await ap.inputValue('#text')));
+  await ap.keyboard.press('Control+z');
+  ok((await ap.inputValue('#text')) === 'In order to make a decision, I did a mistake. The weather is nice.', 'Ctrl+Z undoes the AI change');
+
+  await ap.fill('#text', 'She go to school yesterday. It was fun.');
+  await settle(ap);
+  await ap.click('.issue:has(s:text-is("go")) .m');
+  ok(await ap.isVisible('#card .ai-link'), 'issue card offers “✨ Rewrite sentence with AI”');
+  await ap.click('#card .ai-link');
+  await ap.waitForSelector('#aiBody [data-ai-apply]', { timeout: 8000 });
+  ok(/<text>\nShe go to school yesterday\.\n<\/text>/.test(aiMock.log[aiMock.log.length - 1].body.messages[1].content), 'only that sentence is sent');
+  await ap.click('#aiBody [data-ai-apply="0"]');
+  ok((await ap.inputValue('#text')) === 'She went to school yesterday. It was fun.', 'sentence rewritten: ' + (await ap.inputValue('#text')));
+
+  await ap.fill('#text', 'Important results came in.');
+  await settle(ap);
+  await ap.$eval('#text', (ta) => {
+    ta.focus();
+    ta.setSelectionRange(0, 9);
+    ta.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
+  });
+  await ap.waitForSelector('#card:not([hidden]) [data-act="aisyn"]');
+  await ap.click('#card [data-act="aisyn"]');
+  await ap.waitForSelector('#card .rep.ai', { timeout: 8000 });
+  const aSyn = await ap.$$eval('#card .rep.ai', (b) => b.map((x) => x.textContent));
+  ok(aSyn.includes('Crucial') && !aSyn.includes('Important'), 'AI synonyms keep the capital letter: ' + aSyn.join(', '));
+  await ap.click('#card .rep.ai:text-is("Vital")');
+  ok((await ap.inputValue('#text')) === 'Vital results came in.', 'AI synonym applied');
+
+  // stale answer must not overwrite edited text
+  await ap.fill('#text', 'She go to school yesterday.');
+  await settle(ap);
+  await ap.click('#aiBody [data-ai-act="concise"]');
+  await ap.waitForSelector('#aiBody [data-ai-apply]', { timeout: 8000 });
+  await ap.fill('#text', 'Something else entirely.');
+  await ap.click('#aiBody [data-ai-apply="0"]');
+  ok((await ap.inputValue('#text')) === 'Something else entirely.' && (await ap.isVisible('#aiBody .ai-err')), 'an answer for old text is not applied to edited text');
+  await ap.click('#aiBody [data-ai="back"]');
+
+  // Gemini, Claude, paraphrase, translate, wrong key
+  await ap.click('#aiSettingsBtn');
+  await ap.selectOption('#aiProvider', 'gemini');
+  ok((await ap.inputValue('#aiKey')) === '', 'each provider has its own key field');
+  await ap.fill('#aiKey', 'g-key');
+  await ap.click('#aiTest');
+  await ap.waitForSelector('#aiTestResult.ok, #aiTestResult.bad', { timeout: 8000 });
+  const gq = aiMock.log[aiMock.log.length - 1];
+  ok(/Gemini/.test(await ap.textContent('#aiTestResult')) && gq.headers['x-goog-api-key'] === 'g-key', 'Gemini works: ' + (await ap.textContent('#aiTestResult')));
+  await ap.selectOption('#aiProvider', 'anthropic');
+  await ap.fill('#aiKey', 'a-key');
+  await ap.click('#aiTest');
+  await ap.waitForSelector('#aiTestResult.ok, #aiTestResult.bad', { timeout: 8000 });
+  const cq = aiMock.log[aiMock.log.length - 1];
+  ok(/Claude/.test(await ap.textContent('#aiTestResult')) && cq.headers['anthropic-dangerous-direct-browser-access'] === 'true' && cq.headers['x-api-key'] === 'a-key', 'Claude works from the page: ' + (await ap.textContent('#aiTestResult')));
+  await ap.selectOption('#aiProvider', 'openai');
+  ok((await ap.inputValue('#aiKey')) === 'test-key', 'switching back keeps the ChatGPT key');
+  await ap.selectOption('#aiProvider', 'anthropic');
+  await ap.click('#aiSave');
+  ok((await ap.textContent('#aiProv')) === 'Claude', 'now using Claude');
+  await ap.fill('#text', 'Tôi đã mắc một lỗi.');
+  await settle(ap);
+  await ap.click('#aiBody [data-ai-act="translate"]');
+  await ap.waitForSelector('#aiBody [data-ai-apply]', { timeout: 8000 });
+  ok((await ap.textContent('#aiBody .ai-var .diff')).trim() === 'I made a mistake.' && (await ap.$$('#aiBody .diff ins')).length === 0, 'translation shown as plain text (Vietnamese → English)');
+  await ap.click('#aiBody [data-ai="back"]');
+  await ap.click('#aiBody [data-ai-act="paraphrase"]');
+  await ap.waitForSelector('#aiBody [data-ai-apply]', { timeout: 8000 });
+  ok((await ap.$$('#aiBody .ai-var')).length === 3, 'paraphrase gives 3 options');
+  await ap.click('#aiBody [data-ai="back"]');
+  await ap.click('#aiSettingsBtn');
+  await ap.fill('#aiKey', 'bad');
+  await ap.click('#aiSave');
+  await ap.click('#aiBody [data-ai-act="improve"]');
+  await ap.waitForSelector('#aiBody .ai-err', { timeout: 8000 });
+  ok(/khoá API/i.test(await ap.textContent('#aiBody .ai-err')) && (await ap.isVisible('#aiBody [data-ai="settings"]')), 'wrong key → clear message + settings button: ' + (await ap.textContent('#aiBody .ai-err')));
+  ok((await ap.inputValue('#text')) === 'Tôi đã mắc một lỗi.', 'text unchanged on error');
+  await ap.click('#aiSettingsBtn');
+  await ap.selectOption('#aiProvider', 'off');
+  await ap.click('#aiSave');
+  ok(await ap.isVisible('#aiBody .ai-setup'), 'AI can be turned off again');
+  ok(aiErrors.length === 0, 'no page errors' + (aiErrors.length ? ': ' + aiErrors.join(' | ') : ''));
+  await aiCtx.close();
+
   await browser.close();
   console.log(failures ? `\n${failures} check(s) failed` : '\nall checks passed');
   process.exit(failures ? 1 : 0);

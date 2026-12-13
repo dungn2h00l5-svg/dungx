@@ -143,6 +143,12 @@
       sec.append(use);
       box.append(sec);
     }
+    if (!opts.compact && handlers.onAISentence) {
+      const ai = el('button', 'gl-ai-link', t('ai_rewriteSentence'));
+      ai.type = 'button';
+      ai.addEventListener('click', () => handlers.onAISentence(m));
+      box.append(ai);
+    }
 
     const actions = el('div', 'gl-actions');
     const addAction = (label, fn, cls) => {
@@ -209,7 +215,145 @@
       group.append(sugs);
       box.append(group);
     }
+    if (handlers.onAISynonyms) box.append(aiSynonymsButton(res, handlers));
     box.append(el('div', 'gl-rule', t('card_synSource')));
+    return box;
+  }
+
+  /** "More from AI" in the synonym card: asks the AI for words that fit this sentence. */
+  function aiSynonymsButton(res, handlers) {
+    const wrap = el('div', 'gl-syn-ai');
+    const b = el('button', 'gl-ai-link', t('ai_moreSynonyms'));
+    b.type = 'button';
+    b.addEventListener('click', async () => {
+      b.disabled = true;
+      b.textContent = t('ai_loading', handlers.aiName || 'AI');
+      let out = null;
+      try {
+        out = await handlers.onAISynonyms(res);
+      } catch (e) {
+        out = { error: String((e && e.message) || e) };
+      }
+      if (!out || out.error || !out.variants || !out.variants.length) {
+        b.replaceWith(el('div', 'gl-ai-err', (out && out.error) || t('ai_error')));
+        return;
+      }
+      const group = el('div', 'gl-syn-group');
+      group.append(el('div', 'gl-syn-label', t('ai_synGroup', handlers.aiName || 'AI')));
+      const sugs = el('div', 'gl-sugs');
+      for (const value of out.variants) {
+        const s = el('button', 'gl-sug gl-syn gl-syn-ai-item', value);
+        s.type = 'button';
+        s.addEventListener('click', () => {
+          const target = Object.assign({ kind: 'synonym', ruleId: 'GL_SYNONYM_AI', replacements: [value] }, out.target);
+          handlers.onReplace(target, value);
+        });
+        sugs.append(s);
+      }
+      group.append(sugs);
+      wrap.replaceWith(group);
+    });
+    wrap.append(b);
+    return wrap;
+  }
+
+  const AI_ACTIONS = ['improve', 'formal', 'friendly', 'concise', 'simple', 'paraphrase', 'translate'];
+
+  function words(s) {
+    return (String(s).match(/[\p{L}\p{N}]+/gu) || []).length;
+  }
+
+  /**
+   * AI assistant card.
+   * st: { phase: 'menu'|'loading'|'result'|'error', scope: 'selection'|'whole'|'sentence',
+   *       target: { offset, length, text }, provider, providerName, company, action, result, error, code }
+   * handlers: { onAction(action), onApply(target, value), onBack(), onClose(), onSettings() }
+   */
+  function buildAI(st, handlers) {
+    const box = el('div', 'gl-issue gl-k-ai gl-ai');
+    box.setAttribute('data-phase', st.phase);
+    const head = el('div', 'gl-issue-head');
+    head.append(el('span', 'gl-dot'), el('span', 'gl-issue-title', '✨ ' + t('ai_title')), el('span', 'gl-ai-prov', st.providerName || 'AI'));
+    if (handlers.onClose) {
+      const x = el('button', 'gl-x', '×');
+      x.type = 'button';
+      x.title = t('card_close');
+      x.setAttribute('aria-label', t('card_close'));
+      x.addEventListener('click', () => handlers.onClose());
+      head.append(x);
+    }
+    box.append(head);
+
+    const text = st.target.text;
+    const btn = (label, cls, fn) => {
+      const b = el('button', cls, label);
+      b.type = 'button';
+      b.addEventListener('click', fn);
+      return b;
+    };
+
+    if (st.phase === 'menu' || st.phase === 'loading') {
+      box.append(el('div', 'gl-ai-scope', t('ai_scope_' + (st.scope || 'selection'), words(text))));
+      const shown = text.replace(/\s+/g, ' ').trim();
+      box.append(el('div', 'gl-context gl-ai-excerpt', shown.length > 160 ? shown.slice(0, 157) + '…' : shown));
+    }
+
+    if (st.phase === 'menu') {
+      const grid = el('div', 'gl-ai-acts');
+      for (const a of AI_ACTIONS) grid.append(btn(t('ai_act_' + a), 'gl-ai-act', () => handlers.onAction(a)));
+      box.append(grid);
+    } else if (st.phase === 'loading') {
+      const l = el('div', 'gl-ai-loading');
+      l.append(el('span', 'gl-spin'), document.createTextNode(t('ai_loading', st.providerName || 'AI')));
+      box.append(l);
+    } else if (st.phase === 'result') {
+      const r = st.result || { variants: [], notes: [] };
+      box.append(el('div', 'gl-ai-scope', t('ai_act_' + st.action)));
+      r.variants.forEach((v, i) => {
+        const card = el('div', 'gl-ai-var');
+        if (r.variants.length > 1) card.append(el('div', 'gl-rw-label', t('ai_option', i + 1)));
+        if (v === text || v.trim() === text.trim()) {
+          card.append(el('div', 'gl-ai-same', t('ai_noChange')));
+        } else {
+          const body = el('div', 'gl-diff');
+          if (st.action === 'translate') body.textContent = v.trim();
+          else body.append(diffNodes(text, v));
+          card.append(body);
+          const row = el('div', 'gl-ai-row');
+          row.append(btn(t('ai_apply'), 'gl-rw-use gl-ai-apply', () => handlers.onApply(st.target, v)));
+          const copy = btn(t('ai_copy'), 'gl-act', async () => {
+            try {
+              await navigator.clipboard.writeText(v.trim());
+              copy.textContent = t('ai_copied');
+            } catch (e) {
+              /* clipboard blocked: nothing else to do */
+            }
+          });
+          row.append(copy);
+          card.append(row);
+        }
+        box.append(card);
+      });
+      if (r.notes && r.notes.length) {
+        const notes = el('div', 'gl-ai-notes');
+        notes.append(el('div', 'gl-rw-label', t('ai_notes')));
+        const ul = el('ul');
+        for (const n of r.notes) ul.append(el('li', null, n));
+        notes.append(ul);
+        box.append(notes);
+      }
+      const foot = el('div', 'gl-actions');
+      foot.append(btn(t('ai_back'), 'gl-act', () => handlers.onBack()), btn(t('ai_retry'), 'gl-act', () => handlers.onAction(st.action)));
+      box.append(foot);
+    } else {
+      box.append(el('div', 'gl-ai-err', st.error || t('ai_error')));
+      const foot = el('div', 'gl-actions');
+      if (st.action) foot.append(btn(t('ai_retry'), 'gl-act', () => handlers.onAction(st.action)));
+      foot.append(btn(t('ai_back'), 'gl-act', () => handlers.onBack()));
+      if (handlers.onSettings) foot.append(btn(t('ai_openSettings'), 'gl-act', () => handlers.onSettings()));
+      box.append(foot);
+    }
+    box.append(el('div', 'gl-rule', st.company ? t('ai_privacy', st.company) : t('ai_privacyCustom')));
     return box;
   }
 
@@ -234,6 +378,31 @@
   .gl-rw-use { all: unset; cursor: pointer; margin-top: 6px; display: inline-block; background: #15803d; color: #fff; font-weight: 600; font-size: 13px; padding: 3px 10px; border-radius: 6px; }
   .gl-rw-use:hover { background: #116530; }
   .gl-rw-use:focus-visible { outline: 2px solid #15803d; outline-offset: 2px; }
+  .gl-k-ai { --gl-c: #6d28d9; }
+  .gl-ai-prov { font-size: 11.5px; font-weight: 600; color: #5b21b6; background: #f3efff; border-radius: 999px; padding: 1px 8px; margin-right: auto; }
+  .gl-k-ai .gl-issue-title { flex: none; }
+  .gl-ai-scope { font-size: 11.5px; text-transform: uppercase; letter-spacing: .04em; color: #6b7280; margin: 4px 0 2px; }
+  .gl-ai-excerpt { max-height: 4.5em; overflow: hidden; }
+  .gl-ai-acts { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin: 8px 0 4px; }
+  .gl-ai-act { all: unset; cursor: pointer; box-sizing: border-box; padding: 6px 8px; border-radius: 8px; border: 1px solid #ddd3fb; background: #faf8ff; color: #3b0764; font-size: 13px; font-weight: 600; text-align: center; }
+  .gl-ai-act:hover { background: #6d28d9; border-color: #6d28d9; color: #fff; }
+  .gl-ai-act:focus-visible, .gl-ai-link:focus-visible { outline: 2px solid #6d28d9; outline-offset: 2px; }
+  .gl-ai-loading { display: flex; align-items: center; gap: 8px; color: #4b5563; font-size: 13px; margin: 10px 0 6px; }
+  .gl-spin { width: 14px; height: 14px; border-radius: 50%; border: 2px solid #ddd3fb; border-top-color: #6d28d9; animation: gl-spin .8s linear infinite; flex: none; }
+  @keyframes gl-spin { to { transform: rotate(360deg); } }
+  .gl-ai-var { margin-top: 8px; padding: 8px; background: #fbfaff; border: 1px solid #e9e3fd; border-radius: 8px; }
+  .gl-ai-var .gl-diff, .gl-rw .gl-diff { white-space: pre-wrap; max-height: 240px; overflow: auto; }
+  .gl-ai-row { display: flex; align-items: center; gap: 12px; margin-top: 6px; }
+  .gl-ai-apply { margin-top: 0; background: #6d28d9; }
+  .gl-ai-apply:hover { background: #5b21b6; }
+  .gl-ai-same { color: #15803d; font-size: 13px; }
+  .gl-ai-notes { margin-top: 8px; font-size: 12.5px; color: #374151; }
+  .gl-ai-notes ul { margin: 2px 0 0; padding-left: 18px; }
+  .gl-ai-err { margin: 8px 0 4px; padding: 6px 8px; border-radius: 8px; background: #fff1f0; color: #b42318; font-size: 13px; }
+  .gl-ai-link { all: unset; cursor: pointer; display: inline-block; margin-top: 8px; color: #6d28d9; font-weight: 600; font-size: 13px; }
+  .gl-ai-link:hover { text-decoration: underline; }
+  .gl-ai-link[disabled] { cursor: default; color: #6b7280; text-decoration: none; }
+  .gl-link { color: #1f6feb; }
   .gl-issue-head { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; }
   .gl-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--gl-c); flex: none; }
   .gl-issue-title { font-weight: 600; flex: 1; min-width: 0; }
@@ -287,5 +456,5 @@
     select.value = value || (opts.auto ? 'auto' : '');
   }
 
-  GL.issueUI = { buildIssue, buildSynonyms, diffNodes, kindLabel, title, el, CSS, fillLanguageSelect };
+  GL.issueUI = { buildIssue, buildSynonyms, buildAI, AI_ACTIONS, diffNodes, kindLabel, title, el, CSS, fillLanguageSelect };
 })(globalThis);

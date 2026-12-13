@@ -24,6 +24,7 @@ if (typeof importScripts === 'function') {
     '../engine/src/common.js',
     '../engine/src/synonyms.js',
     '../engine/src/engine.js',
+    '../ai/ai.js',
     'api.js'
   );
 }
@@ -97,6 +98,15 @@ if (typeof importScripts === 'function') {
         const s = await loadSettings();
         return GL.api.synonyms(String(msg.text || ''), msg.start | 0, msg.end | 0, s, msg.language);
       }
+      case 'ai': {
+        const s = await loadSettings();
+        return GL.api.ai(msg, s);
+      }
+      case 'aiTest': {
+        // Options page: test the values being edited, before or after they are saved.
+        const s = Object.assign(await loadSettings(), msg.settings || {});
+        return GL.api.aiTest(s);
+      }
       case 'languages':
         return GL.api.languages(await loadSettings());
       case 'testServer': {
@@ -104,7 +114,8 @@ if (typeof importScripts === 'function') {
         return GL.api.test(s);
       }
       case 'openOptions':
-        await chrome.runtime.openOptionsPage();
+        if (msg.hash) await chrome.tabs.create({ url: chrome.runtime.getURL('src/options/options.html#' + encodeURIComponent(msg.hash)) });
+        else await chrome.runtime.openOptionsPage();
         return { ok: true };
       case 'takePendingText': {
         const { pendingText } = await chrome.storage.session.get('pendingText');

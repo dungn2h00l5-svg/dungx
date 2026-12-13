@@ -325,5 +325,49 @@
     return FALLBACK_LANGUAGES;
   }
 
-  GL.api = { check, synonyms, test, languages, planChunks, baseUrl, engineLanguage };
+  /* ---------------- optional AI assistant ---------------- */
+
+  /** Short hints from the built-in engine, given to the AI as a second opinion. */
+  function engineHints(text, s) {
+    try {
+      const res = runEngine(text, s, s.language);
+      return res.matches
+        .filter((m) => m.replacements && m.replacements.length)
+        .slice(0, 12)
+        .map((m) => '"' + text.substr(m.offset, m.length) + '" → "' + m.replacements[0].value + '"');
+    } catch (e) {
+      return [];
+    }
+  }
+
+  /**
+   * msg: { action, text, word?, sentence? } → { ok, result } | { ok: false, code, error }
+   * Only this request's text is sent, to the provider the user chose, with their own key.
+   */
+  async function ai(msg, s) {
+    const AI = root.GLAI;
+    const uiLang = GL.i18n.lang === 'en' ? 'en' : 'vi';
+    try {
+      if (!AI) throw Object.assign(new Error('AI module missing'), { code: 'http' });
+      const text = String(msg.text || '');
+      const req = { action: msg.action, text, uiLang, word: msg.word, sentence: msg.sentence };
+      if (msg.action === 'improve') req.hints = engineHints(text, s);
+      const result = await AI.run(GL.settings.aiConfig(s), req);
+      return { ok: true, result };
+    } catch (e) {
+      return { ok: false, code: e.code || 'http', error: AI ? AI.message(e, uiLang) : String(e.message || e) };
+    }
+  }
+
+  async function aiTest(s) {
+    const AI = root.GLAI;
+    const uiLang = GL.i18n.lang === 'en' ? 'en' : 'vi';
+    try {
+      return await AI.test(GL.settings.aiConfig(s));
+    } catch (e) {
+      return { ok: false, code: e.code || 'http', error: AI.message(e, uiLang) };
+    }
+  }
+
+  GL.api = { check, synonyms, ai, aiTest, test, languages, planChunks, baseUrl, engineLanguage };
 })(globalThis);

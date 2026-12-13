@@ -10,7 +10,7 @@
 (function (root) {
   'use strict';
   const E = (root.GLEngine = root.GLEngine || {});
-  E.version = '2.1.0';
+  E.version = '2.2.0';
 
   /* ---------------- UI language for messages ---------------- */
   E.ui = 'vi';

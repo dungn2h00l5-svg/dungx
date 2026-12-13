@@ -15,7 +15,7 @@
   const statusEl = $('status');
 
   /* ---------- storage ---------- */
-  const KEY = { text: 'gl.app.text', dict: 'gl.app.dict', ignored: 'gl.app.ignored', lang: 'gl.app.lang', ui: 'gl.app.ui', picky: 'gl.app.picky', tone: 'gl.app.tone' };
+  const KEY = { text: 'gl.app.text', dict: 'gl.app.dict', ignored: 'gl.app.ignored', lang: 'gl.app.lang', ui: 'gl.app.ui', picky: 'gl.app.picky', tone: 'gl.app.tone', ai: 'gl.app.ai' };
   const store = {
     get(k, d) {
       try {
@@ -102,6 +102,55 @@
     longN: ['{n} câu quá dài', '{n} long sentences'],
     tipLong: ['Câu quá dài (tô vàng) khó đọc; nên tách thành 2–3 câu.', 'Long sentences (highlighted) are hard to read; split them.'],
     tipFixAll: ['Thay mọi lỗi đang hiển thị bằng gợi ý đầu tiên (Ctrl+Z để hoàn tác)', 'Replace every listed issue with its first suggestion (Ctrl+Z to undo)'],
+    // AI assistant (optional)
+    aiTitle: ['✨ Trợ lý AI', '✨ AI assistant'],
+    aiSetupBtn: ['✨ AI', '✨ AI'],
+    aiIntro: [
+      'Dùng ChatGPT, Gemini hoặc Claude để viết lại câu tự nhiên hơn, đổi giọng văn, rút gọn, diễn đạt khác và dịch Việt ⇄ Anh. Cần khoá API (mã truy cập) của chính bạn; nhà cung cấp có thể tính phí theo lượng dùng.',
+      'Use ChatGPT, Gemini or Claude to make text sound natural, change the tone, shorten, paraphrase and translate Vietnamese ⇄ English. Needs your own API key; the provider may charge for usage.',
+    ],
+    aiOffText: ['Trợ lý AI đang tắt. Kiểm tra lỗi vẫn chạy ngoại tuyến như bình thường.', 'The AI assistant is off. Checking still runs offline as usual.'],
+    aiSetup: ['Bật trợ lý AI…', 'Turn on the AI assistant…'],
+    aiScopeSel: ['Đoạn đã chọn · {n} từ', 'Selection · {n} words'],
+    aiScopeAll: ['Cả văn bản · {n} từ', 'Whole text · {n} words'],
+    aiScopeSentence: ['Câu này · {n} từ', 'This sentence · {n} words'],
+    aiBack: ['← Kiểu khác', '← Other styles'],
+    aiRetry: ['Thử lại', 'Try again'],
+    aiReplaced: ['Đã thay – Ctrl+Z để hoàn tác', 'Replaced – Ctrl+Z to undo'],
+    aiScopeHint: ['Bôi đen một đoạn trong ô soạn thảo để chỉ gửi đoạn đó.', 'Select part of the text to send only that part.'],
+    aiLoading: ['Đang hỏi {p}…', 'Asking {p}…'],
+    aiApply: ['Thay thế', 'Replace'],
+    aiCopy: ['Sao chép', 'Copy'],
+    aiNotes: ['Đã thay đổi gì', 'What changed'],
+    aiOption: ['Cách {n}', 'Option {n}'],
+    aiNoChange: ['Không cần sửa – đoạn này đã ổn.', 'No change needed – this already reads well.'],
+    aiStale: ['Văn bản đã thay đổi từ lúc gửi – hãy chạy lại.', 'The text changed since it was sent – run it again.'],
+    aiPrivacy: ['Đoạn này được gửi tới {c} bằng khoá API của bạn.', 'This text is sent to {c} with your API key.'],
+    aiPrivacyCustom: ['Đoạn này được gửi tới máy chủ AI bạn đã cấu hình.', 'This text is sent to the AI server you configured.'],
+    aiSentence: ['✨ Viết lại câu bằng AI', '✨ Rewrite sentence with AI'],
+    aiMoreSyn: ['✨ Thêm gợi ý từ AI', '✨ More from AI'],
+    aiSynGroup: ['Gợi ý của {p}', 'Suggested by {p}'],
+    aiDlgTitle: ['Cài đặt trợ lý AI', 'AI assistant settings'],
+    aiProvider: ['Dịch vụ AI', 'AI service'],
+    aiOff: ['Tắt (mặc định – không gửi gì ra ngoài)', 'Off (default – nothing is sent anywhere)'],
+    aiKey: ['Khoá API', 'API key'],
+    aiGetKey: ['Lấy khoá API', 'Get an API key'],
+    aiKeyHint: ['Lưu trong trình duyệt này và chỉ gửi tới {c} khi bạn bấm một nút AI.', 'Stored in this browser and sent only to {c} when you press an AI button.'],
+    aiShow: ['Hiện', 'Show'],
+    aiHide: ['Ẩn', 'Hide'],
+    aiModel: ['Model', 'Model'],
+    aiModelHint: ['Để trống = {m}.', 'Empty = {m}.'],
+    aiBaseUrl: ['Địa chỉ API (nâng cao)', 'API address (advanced)'],
+    aiBaseUrlHint: ['Chỉ đổi khi dùng máy chủ riêng hoặc proxy. Ví dụ Ollama: http://localhost:11434/v1', 'Change only for your own server or a proxy. Ollama example: http://localhost:11434/v1'],
+    aiTest: ['Kiểm tra kết nối', 'Test connection'],
+    aiTesting: ['Đang kiểm tra…', 'Testing…'],
+    aiTestOk: ['Kết nối tốt – {i}. Thử: “{s}”', 'Connected – {i}. Sample: “{s}”'],
+    aiSave: ['Lưu', 'Save'],
+    aiSaved: ['Đã lưu cài đặt AI', 'AI settings saved'],
+    aiPrivacyNote: [
+      'Kiểm tra chính tả và ngữ pháp luôn chạy ngoại tuyến. Chỉ khi bạn bấm một nút ✨ AI, đoạn văn được chọn (hoặc cả văn bản nếu không chọn gì) mới được gửi tới dịch vụ đã chọn.',
+      'Spelling and grammar checks always run offline. Only when you press a ✨ AI button is the selected text (or the whole text if nothing is selected) sent to the chosen service.',
+    ],
   };
 
   let ui = store.get(KEY.ui, 'vi');
@@ -179,7 +228,8 @@
       reps: m.replacements.map((x) => x.value).slice(0, 6),
       rule: m.rule.id,
       kind: kindOf(m.rule.issueType),
-      rewrite: m.rewrite || null,
+      // keep the sentence as it was checked: a stale rewrite must never replace edited text
+      rewrite: m.rewrite ? Object.assign({ original: text.substr(m.rewrite.offset, m.rewrite.length) }, m.rewrite) : null,
     }));
     state.rewrites = r.rewrites || [];
     filterIgnored();
@@ -217,10 +267,19 @@
     while (b < max - a && nv.charCodeAt(nv.length - 1 - b) === ov.charCodeAt(ov.length - 1 - b)) b++;
     const oldEnd = ov.length - b;
     const delta = nv.length - ov.length;
+    const moveRw = (rw) => {
+      if (!rw) return rw;
+      if (rw.offset + rw.length < a) return rw;
+      if (rw.offset > oldEnd) return Object.assign({}, rw, { offset: rw.offset + delta });
+      return null; // the edit is inside this sentence: its rewrite is out of date
+    };
     const shift = (list) =>
       list
         .filter((m) => m.offset + m.length < a || m.offset > oldEnd)
-        .map((m) => (m.offset > oldEnd ? Object.assign({}, m, { offset: m.offset + delta }) : m));
+        .map((m) => {
+          const out = m.offset > oldEnd ? Object.assign({}, m, { offset: m.offset + delta }) : m;
+          return 'rewrite' in m ? Object.assign({}, out, { rewrite: moveRw(m.rewrite) }) : out;
+        });
     state.all = shift(state.all);
     state.matches = shift(state.matches);
     state.rewrites = shift(state.rewrites);
@@ -230,6 +289,7 @@
     state.active = -1;
     hideCard();
     render();
+    updateAIScope();
     schedule();
     clearTimeout(saveTimer);
     saveTimer = setTimeout(() => store.set(KEY.text, ta.value), 400);
@@ -481,9 +541,10 @@
       '<span class="rule">' + esc(m.rule) + '</span></div>' +
       (m.rewrite
         ? '<div class="card-rw"><div class="lbl">' + esc(T('rewriteCard')) + '</div><div class="diff">' +
-          diffHtml(ta.value.substr(m.rewrite.offset, m.rewrite.length), m.rewrite.value) +
+          diffHtml(m.rewrite.original, m.rewrite.value) +
           '</div><button class="rw-apply" data-act="rewrite">' + esc(T('rewriteApply')) + '</button></div>'
-        : '');
+        : '') +
+      (aiReady() ? '<button class="ai-link" data-act="ai">' + esc(T('aiSentence')) + '</button>' : '');
     card.dataset.i = i;
     card.hidden = false;
     placeCard();
@@ -503,6 +564,7 @@
       if (!w || /\s/.test(w)) return hideCard();
       state.syn = { offset: start, length: end - start, word: w, groups: [] };
     } else state.syn = r;
+    state.syn.orig = ta.value.substr(state.syn.offset, state.syn.length);
     renderBackdrop();
     const s = state.syn;
     const groups = s.groups.length
@@ -517,7 +579,9 @@
     card.innerHTML =
       '<div class="card-head"><span class="kind syn">' + esc(T('synTitle')) + '</span><b class="syn-word">' + esc(s.word) + '</b>' +
       '<button class="close" data-act="close" aria-label="' + esc(T('close')) + '">×</button></div>' +
-      groups + (s.groups.length ? '<p class="src">' + esc(T('synSource')) + '</p>' : '');
+      groups +
+      (aiReady() ? '<div class="syn-ai"><button class="ai-link" data-act="aisyn">' + esc(T('aiMoreSyn')) + '</button></div>' : '') +
+      (s.groups.length ? '<p class="src">' + esc(T('synSource')) + '</p>' : '');
     card.dataset.mode = 'syn';
     card.hidden = false;
     placeCard();
@@ -526,7 +590,7 @@
   function applySynonym(json) {
     const s = state.syn;
     if (!s) return;
-    if (ta.value.substr(s.offset, s.length) !== s.word) return hideCard();
+    if (ta.value.substr(s.offset, s.length) !== s.orig) return hideCard();
     const ed = JSON.parse(json);
     hideCard();
     const top = ta.scrollTop;
@@ -706,6 +770,295 @@
     toast(T('copied'));
   }
 
+  /* ---------- AI assistant (optional: ChatGPT, Gemini, Claude with the user's own key) ---------- */
+  const AI = window.GLAI;
+  let aiCfg = Object.assign({ provider: 'off', keys: {}, models: {}, baseUrls: {} }, store.get(KEY.ai, {}));
+  const ai = { st: null, seq: 0, ctl: null };
+  const aiProv = () => (AI && AI.PROVIDERS[aiCfg.provider]) || null;
+  const aiName = () => (aiProv() ? aiProv().short : 'AI');
+  function aiConfig(c) {
+    c = c || aiCfg;
+    return { provider: c.provider, apiKey: c.keys[c.provider], model: c.models[c.provider], baseUrl: c.baseUrls[c.provider] };
+  }
+  function aiReady() {
+    return !!AI && AI.configured(aiConfig());
+  }
+  const countWords = (x) => (x.match(/[\p{L}\p{N}]+/gu) || []).length;
+
+  /** What an AI action would act on now: the selection, or the whole text. */
+  function aiTarget() {
+    const v = ta.value;
+    let s = ta.selectionStart;
+    let e = ta.selectionEnd;
+    let scope = 'sel';
+    if (e - s < 2 || !/\S/.test(v.slice(s, e))) {
+      s = 0;
+      e = v.length;
+      scope = 'all';
+    }
+    while (e > s && /\s/.test(v[e - 1])) e--;
+    while (s < e && /\s/.test(v[s])) s++;
+    return { scope, offset: s, length: e - s, text: v.slice(s, e) };
+  }
+
+  function updateAIScope() {
+    const el = $('aiScope');
+    if (!el || (ai.st && ai.st.phase !== 'menu')) return;
+    const tg = aiTarget();
+    el.textContent = T(tg.scope === 'sel' ? 'aiScopeSel' : 'aiScopeAll', { n: countWords(tg.text) });
+  }
+
+  /** Engine findings inside the target, given to the AI as hints for "improve". */
+  function hintsFor(tg) {
+    return state.matches
+      .filter((m) => m.reps.length && m.offset >= tg.offset && m.offset + m.length <= tg.offset + tg.length)
+      .slice(0, 12)
+      .map((m) => '"' + m.text + '" → "' + m.reps[0] + '"');
+  }
+
+  function renderAI() {
+    const body = $('aiBody');
+    $('aiProv').textContent = aiReady() ? aiName() : '';
+    if (!aiReady()) {
+      body.innerHTML = '<p class="ai-off">' + esc(T('aiOffText')) + '</p><button class="ai-setup" data-ai="settings">' + esc(T('aiSetup')) + '</button>';
+      return;
+    }
+    const st = ai.st;
+    const privacy = '<p class="ai-privacy">' + esc(aiProv().company ? T('aiPrivacy', { c: aiProv().company }) : T('aiPrivacyCustom')) + '</p>';
+    if (!st || st.phase === 'menu') {
+      body.innerHTML =
+        '<div class="ai-scope" id="aiScope"></div><p class="ai-hint">' + esc(T('aiScopeHint')) + '</p>' +
+        '<div class="ai-acts">' + AI.MENU.map((a) => '<button data-ai-act="' + a + '">' + esc(AI.label(a, ui)) + '</button>').join('') + '</div>' + privacy;
+      updateAIScope();
+      return;
+    }
+    const scopeKey = { sel: 'aiScopeSel', sentence: 'aiScopeSentence', all: 'aiScopeAll' }[st.target.scope] || 'aiScopeAll';
+    const head = '<div class="ai-scope">' + esc(AI.label(st.action, ui)) + ' · ' + esc(T(scopeKey, { n: countWords(st.target.text) })) + '</div>';
+    if (st.phase === 'loading') {
+      body.innerHTML = head + '<div class="ai-loading"><span class="spin"></span>' + esc(T('aiLoading', { p: aiName() })) + '</div>';
+      return;
+    }
+    const back = '<div class="ai-foot"><button class="ghost small" data-ai="back">' + esc(T('aiBack')) + '</button>' +
+      '<button class="ghost small" data-ai-act="' + st.action + '">' + esc(T('aiRetry')) + '</button></div>';
+    if (st.phase === 'error') {
+      body.innerHTML = head + '<div class="ai-err">' + esc(st.error) + '</div>' + back +
+        (/^(nokey|key|model|off)$/.test(st.code || '') ? '<button class="ai-setup" data-ai="settings">' + esc(T('aiDlgTitle')) + '</button>' : '');
+      return;
+    }
+    const r = st.result;
+    const orig = st.target.text;
+    const vars = r.variants
+      .map((v, k) => {
+        const same = v.trim() === orig.trim();
+        return (
+          '<div class="ai-var">' + (r.variants.length > 1 ? '<div class="lbl">' + esc(T('aiOption', { n: k + 1 })) + '</div>' : '') +
+          (same
+            ? '<div class="ai-same">' + esc(T('aiNoChange')) + '</div>'
+            : '<div class="diff">' + (st.action === 'translate' ? esc(v.trim()) : diffHtml(orig, v)) + '</div>' +
+              '<div class="ai-row"><button class="primary small" data-ai-apply="' + k + '">' + esc(T('aiApply')) + '</button>' +
+              '<button class="ghost small" data-ai-copy="' + k + '">' + esc(T('aiCopy')) + '</button></div>') +
+          '</div>'
+        );
+      })
+      .join('');
+    const notes = r.notes && r.notes.length ? '<div class="ai-notes"><div class="lbl">' + esc(T('aiNotes')) + '</div><ul>' + r.notes.map((n) => '<li>' + esc(n) + '</li>').join('') + '</ul></div>' : '';
+    body.innerHTML = head + vars + notes + back + privacy;
+  }
+
+  async function runAI(action, target) {
+    if (!aiReady()) return openAISettings();
+    const tg = target || (ai.st && ai.st.phase !== 'menu' && action === ai.st.action && ai.st.target) || aiTarget();
+    if (!tg.text.trim()) return;
+    if (ai.ctl) ai.ctl.abort();
+    const ctl = (ai.ctl = new AbortController());
+    const seq = ++ai.seq;
+    const st = (ai.st = { phase: 'loading', action, target: tg });
+    $('aiPanel').open = true;
+    renderAI();
+    try {
+      const req = { action, text: tg.text, uiLang: ui };
+      if (action === 'improve') req.hints = hintsFor(tg);
+      st.result = await AI.run(aiConfig(), req, ctl.signal);
+      st.phase = 'result';
+    } catch (e) {
+      st.phase = 'error';
+      st.code = e.code;
+      st.error = AI.message(e, ui);
+    }
+    if (seq !== ai.seq) return;
+    ai.ctl = null;
+    renderAI();
+  }
+
+  function aiApply(k) {
+    const st = ai.st;
+    if (!st || !st.result) return;
+    const tg = st.target;
+    if (ta.value.substr(tg.offset, tg.length) !== tg.text) {
+      st.phase = 'error';
+      st.code = 'stale';
+      st.error = T('aiStale');
+      return renderAI();
+    }
+    const v = st.result.variants[k];
+    // keep the text's own leading/trailing spaces (the target was trimmed)
+    const value = st.action === 'translate' ? v.trim() : v.replace(/^\s+|\s+$/g, '');
+    hideCard();
+    const top = ta.scrollTop;
+    replaceRange(tg.offset, tg.offset + tg.length, value);
+    ta.scrollTop = top;
+    syncScroll();
+    ai.st = null;
+    renderAI();
+    toast(T('aiReplaced'));
+  }
+
+  /** Sentence (or line) around an issue. */
+  function sentenceAround(start, end) {
+    const v = ta.value;
+    let a = start;
+    while (a > 0 && !/[.!?…\n]/.test(v[a - 1])) a--;
+    let b = end;
+    while (b < v.length && !/[.!?…\n]/.test(v[b])) b++;
+    while (b < v.length && /[.!?…"'”’)\]]/.test(v[b])) b++;
+    while (a < b && /\s/.test(v[a])) a++;
+    while (b > a && /\s/.test(v[b - 1])) b--;
+    return { scope: 'sentence', offset: a, length: b - a, text: v.slice(a, b) };
+  }
+
+  function aiSentence(m) {
+    if (!m) return;
+    hideCard();
+    const tg = sentenceAround(m.offset, m.offset + m.length);
+    $('aiPanel').scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    runAI('improve', tg);
+  }
+
+  async function aiSynonyms(btn) {
+    const s = state.syn;
+    if (!s) return;
+    const word = s.orig;
+    const sen = sentenceAround(s.offset, s.offset + s.length);
+    btn.disabled = true;
+    btn.textContent = T('aiLoading', { p: aiName() });
+    let out;
+    try {
+      out = await AI.run(aiConfig(), { action: 'synonyms', text: word, word, sentence: sen.text, uiLang: ui });
+    } catch (e) {
+      if (state.syn === s) btn.parentNode.innerHTML = '<div class="ai-err">' + esc(AI.message(e, ui)) + '</div>';
+      return;
+    }
+    if (state.syn !== s || card.hidden) return;
+    const cap = /^\p{Lu}/u.test(word);
+    const upper = word.length > 1 && word === word.toUpperCase();
+    const items = out.variants
+      .map((v) => (upper ? v.toUpperCase() : cap ? v.charAt(0).toUpperCase() + v.slice(1) : v))
+      .filter((v) => v.toLowerCase() !== word.toLowerCase());
+    btn.parentNode.outerHTML =
+      '<div class="syn-group"><div class="lbl">' + esc(T('aiSynGroup', { p: aiName() })) + '</div><div class="reps">' +
+      items.map((x) => '<button class="rep alt ai" data-syn="' + esc(JSON.stringify({ offset: s.offset, length: s.length, value: x })) + '">' + esc(x) + '</button>').join('') +
+      '</div></div>';
+    placeCard();
+  }
+
+  /* settings dialog */
+  const dlg = $('aiDialog');
+  let draft = null;
+  let shownProv = 'off'; // provider whose fields are on screen
+  function fillAIForm() {
+    const sel = $('aiProvider');
+    sel.innerHTML = '<option value="off">' + esc(T('aiOff')) + '</option>' + Object.values(AI.PROVIDERS).map((p) => '<option value="' + p.id + '">' + esc(p.name) + '</option>').join('');
+    sel.value = AI.PROVIDERS[draft.provider] ? draft.provider : 'off';
+    shownProv = sel.value;
+    const p = AI.PROVIDERS[sel.value];
+    $('aiFields').hidden = !p;
+    $('aiTestResult').textContent = '';
+    if (!p) return;
+    $('aiKey').value = draft.keys[p.id] || '';
+    $('aiModel').value = draft.models[p.id] || '';
+    $('aiBaseUrl').value = draft.baseUrls[p.id] || '';
+    $('aiModel').placeholder = p.model;
+    $('aiBaseUrl').placeholder = p.base;
+    $('aiKey').placeholder = p.keyOptional ? (ui === 'en' ? '(optional)' : '(không bắt buộc)') : '';
+    $('aiModelHint').textContent = T('aiModelHint', { m: p.model });
+    $('aiKeyHint').textContent = T('aiKeyHint', { c: p.company || p.base });
+    $('aiKeyLink').hidden = !p.keyUrl;
+    if (p.keyUrl) $('aiKeyLink').href = p.keyUrl;
+    $('aiModels').innerHTML = p.models.map((m) => '<option value="' + esc(m) + '">').join('');
+  }
+  function readAIForm() {
+    const id = shownProv;
+    if (AI.PROVIDERS[id]) {
+      draft.keys[id] = $('aiKey').value.trim();
+      draft.models[id] = $('aiModel').value.trim();
+      draft.baseUrls[id] = $('aiBaseUrl').value.trim();
+    }
+    draft.provider = $('aiProvider').value;
+  }
+  function openAISettings() {
+    if (!AI) return;
+    draft = JSON.parse(JSON.stringify(aiCfg));
+    fillAIForm();
+    if (dlg.showModal) dlg.showModal();
+    else dlg.setAttribute('open', '');
+  }
+  $('aiProvider').addEventListener('change', () => {
+    readAIForm(); // keeps what was typed for the previous provider
+    fillAIForm();
+  });
+  $('aiKeyShow').addEventListener('click', () => {
+    const k = $('aiKey');
+    k.type = k.type === 'password' ? 'text' : 'password';
+    $('aiKeyShow').textContent = T(k.type === 'password' ? 'aiShow' : 'aiHide');
+  });
+  $('aiTest').addEventListener('click', async () => {
+    readAIForm();
+    const out = $('aiTestResult');
+    out.className = 'muted';
+    out.textContent = T('aiTesting');
+    try {
+      const r = await AI.test(aiConfig(draft));
+      out.className = 'ok';
+      out.textContent = T('aiTestOk', { i: r.info, s: r.sample });
+    } catch (e) {
+      out.className = 'bad';
+      out.textContent = AI.message(e, ui);
+    }
+  });
+  $('aiCancel').addEventListener('click', () => dlg.close());
+  $('aiForm').addEventListener('submit', () => {
+    readAIForm();
+    aiCfg = draft;
+    store.set(KEY.ai, aiCfg);
+    ai.st = null;
+    renderAI();
+    toast(T('aiSaved'));
+  });
+  $('aiSettingsBtn').addEventListener('click', openAISettings);
+  $('aiBody').addEventListener('click', async (e) => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    if (b.dataset.aiAct) runAI(b.dataset.aiAct);
+    else if (b.dataset.aiApply !== undefined) aiApply(Number(b.dataset.aiApply));
+    else if (b.dataset.aiCopy !== undefined) {
+      const v = ai.st && ai.st.result && ai.st.result.variants[Number(b.dataset.aiCopy)];
+      if (!v) return;
+      try {
+        await navigator.clipboard.writeText(v.trim());
+      } catch (err) {
+        /* clipboard blocked */
+      }
+      toast(T('copied'));
+    } else if (b.dataset.ai === 'back') {
+      if (ai.ctl) ai.ctl.abort();
+      ai.seq++;
+      ai.st = null;
+      renderAI();
+    } else if (b.dataset.ai === 'settings') openAISettings();
+  });
+  // keep the AI panel's "Selection · n words" line current
+  ['select', 'keyup', 'mouseup'].forEach((ev) => ta.addEventListener(ev, () => updateAIScope()));
+
   /* ---------- events ---------- */
   ta.addEventListener('input', onInput);
   ta.addEventListener('scroll', () => {
@@ -726,6 +1079,9 @@
       let e = ta.selectionEnd;
       const v = ta.value;
       while (e > s && /\s/.test(v[e - 1])) e--;
+      while (s < e && /\s/.test(v[s])) s++;
+      // a double-click on an underlined issue keeps the issue card (opened by the first click)
+      if (state.matches.some((m) => visible(m) && s >= m.offset && s < m.offset + m.length)) return;
       if (e > s && e - s <= 60) showSynonyms(s, e);
     }, 0);
   });
@@ -760,7 +1116,9 @@
     const btn = e.target.closest('button');
     if (!btn) return;
     if (btn.dataset.syn !== undefined) applySynonym(btn.dataset.syn);
-    else if (btn.dataset.act === 'rewrite') applyRewrite(state.matches[i] && state.matches[i].rewrite && Object.assign({ original: ta.value.substr(state.matches[i].rewrite.offset, state.matches[i].rewrite.length) }, state.matches[i].rewrite));
+    else if (btn.dataset.act === 'rewrite') applyRewrite(state.matches[i] && state.matches[i].rewrite);
+    else if (btn.dataset.act === 'ai') aiSentence(state.matches[i]);
+    else if (btn.dataset.act === 'aisyn') aiSynonyms(btn);
     else if (btn.dataset.j !== undefined) apply(i, Number(btn.dataset.j));
     else if (btn.dataset.act === 'ignore') ignore(i);
     else if (btn.dataset.act === 'dict') addWord(state.matches[i] && state.matches[i].text);
@@ -844,6 +1202,7 @@
     store.set(KEY.ui, ui);
     applyStrings();
     renderDict();
+    renderAI();
     check();
     render();
   });
@@ -875,6 +1234,7 @@
   toneSel.value = store.get(KEY.tone, 'default') === 'formal' ? 'formal' : 'default';
   applyStrings();
   renderDict();
+  renderAI();
   const saved = store.get(KEY.text, null);
   ta.value = saved == null ? SAMPLE[ui] : saved;
   state.text = ta.value;

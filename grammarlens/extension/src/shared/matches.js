@@ -21,7 +21,7 @@
     'terminology',
   ]);
 
-  const KIND_ORDER = { spelling: 0, grammar: 1, style: 2 };
+  const KIND_ORDER = { spelling: 0, grammar: 1, style: 2, synonym: 3, ai: 4 };
 
   function kindOf(issueType) {
     if (issueType === 'misspelling') return 'spelling';

@@ -95,6 +95,91 @@
     out.textContent = res && res.ok ? t('opt_testOk', res.info) : t('opt_testFail', (res && res.error) || '?');
   });
 
+  /* ---------- AI assistant ---------- */
+  const AI = globalThis.GLAI;
+  const aiTimers = {};
+  function aiState() {
+    return Object.assign({ provider: 'off', keys: {}, models: {}, baseUrls: {} }, settings.ai || {});
+  }
+  function fillAI() {
+    const ai = aiState();
+    const sel = $('aiProvider');
+    if (!sel.options.length) {
+      const add = (value, label) => {
+        const o = document.createElement('option');
+        o.value = value;
+        o.textContent = label;
+        sel.appendChild(o);
+      };
+      add('off', t('opt_aiOff'));
+      for (const p of Object.values(AI.PROVIDERS)) add(p.id, p.name);
+    }
+    sel.value = ai.provider in AI.PROVIDERS ? ai.provider : 'off';
+    const p = AI.PROVIDERS[sel.value];
+    $('aiFields').hidden = !p;
+    if (!p) return;
+    const setVal = (id, v) => {
+      if (document.activeElement !== $(id)) $(id).value = v || '';
+    };
+    setVal('aiKey', ai.keys[p.id]);
+    setVal('aiModel', ai.models[p.id]);
+    setVal('aiBaseUrl', ai.baseUrls[p.id]);
+    $('aiModel').placeholder = p.model;
+    $('aiBaseUrl').placeholder = p.base;
+    $('aiModelHint').textContent = t('opt_aiModelHint', p.model);
+    $('aiKeyHint').textContent = t('opt_aiKeyHint', p.company || $('aiBaseUrl').value || p.base);
+    $('aiKey').placeholder = p.keyOptional ? '(optional)' : '';
+    const link = $('aiKeyLink');
+    link.hidden = !p.keyUrl;
+    if (p.keyUrl) link.href = p.keyUrl;
+    const dl = $('aiModels');
+    dl.replaceChildren();
+    for (const m of p.models) {
+      const o = document.createElement('option');
+      o.value = m;
+      dl.appendChild(o);
+    }
+  }
+  /** settings.ai with the values typed on this page (saved or not). */
+  function aiFromInputs() {
+    const ai = aiState();
+    const id = $('aiProvider').value;
+    const next = { provider: id, keys: Object.assign({}, ai.keys), models: Object.assign({}, ai.models), baseUrls: Object.assign({}, ai.baseUrls) };
+    if (AI.PROVIDERS[id]) {
+      next.keys[id] = $('aiKey').value.trim();
+      next.models[id] = $('aiModel').value.trim();
+      next.baseUrls[id] = $('aiBaseUrl').value.trim();
+    }
+    return next;
+  }
+  $('aiProvider').addEventListener('change', () => {
+    $('aiTestResult').textContent = '';
+    save({ ai: Object.assign(aiState(), { provider: $('aiProvider').value }) }).then(fillAI);
+  });
+  ['aiKey', 'aiModel', 'aiBaseUrl'].forEach((id) =>
+    $(id).addEventListener('input', () => {
+      clearTimeout(aiTimers[id]);
+      aiTimers[id] = setTimeout(() => save({ ai: aiFromInputs() }), 500);
+    })
+  );
+  $('aiKeyShow').addEventListener('click', () => {
+    const k = $('aiKey');
+    k.type = k.type === 'password' ? 'text' : 'password';
+    $('aiKeyShow').textContent = t(k.type === 'password' ? 'opt_aiShow' : 'opt_aiHide');
+  });
+  $('aiTest').addEventListener('click', async () => {
+    const out = $('aiTestResult');
+    const ai = aiFromInputs();
+    Object.values(aiTimers).forEach(clearTimeout);
+    await save({ ai });
+    out.className = 'muted';
+    out.textContent = t('opt_aiTesting');
+    const res = await chrome.runtime.sendMessage({ type: 'aiTest', settings: { ai } });
+    out.className = res && res.ok ? 'ok' : 'bad';
+    out.textContent = res && res.ok ? t('opt_aiTestOk', res.info, res.sample) : (res && res.error) || '?';
+  });
+  fillAI();
+
   /* ---------- lists ---------- */
   function li(cls) {
     const e = document.createElement('li');
@@ -191,6 +276,7 @@
 
   function renderAll() {
     fillFields();
+    fillAI();
     renderWords();
     renderRules();
     renderSites();

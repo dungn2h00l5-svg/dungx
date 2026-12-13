@@ -45,6 +45,7 @@ BACKGROUND_SCRIPTS = (
     ]
     + ["src/engine/" + f for f in ENGINE_FILES]
     + [
+        "src/ai/ai.js",
         "src/background/api.js",
         "src/background/background.js",
     ]
@@ -74,7 +75,11 @@ def sync_engine():
         dst.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(ENGINE / rel, dst)
     shutil.copyfile(ROOT / "THIRD_PARTY_NOTICES.md", target / "THIRD_PARTY_NOTICES.md")
-    print("synced engine →", target.relative_to(ROOT))
+    # The optional AI assistant client is shared by the extension and the app.
+    ai = EXT / "src" / "ai"
+    ai.mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(ROOT / "ai" / "ai.js", ai / "ai.js")
+    print("synced engine + ai →", target.relative_to(ROOT))
 
 
 def files(base):
@@ -102,6 +107,7 @@ def write_app_zip(target):
             z.write(p, top + "app/" + p.relative_to(APP).as_posix())
         for rel in ENGINE_FILES:
             z.write(ENGINE / rel, top + "engine/" + rel)
+        z.write(ROOT / "ai" / "ai.js", top + "ai/ai.js")
         for extra in ("LICENSE", "THIRD_PARTY_NOTICES.md"):
             if (ROOT / extra).exists():
                 z.write(ROOT / extra, top + extra)

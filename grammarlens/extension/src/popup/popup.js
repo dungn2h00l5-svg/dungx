@@ -53,6 +53,8 @@
     });
   }
 
+  const quickText = $('quickText');
+
   /* ---------- language ---------- */
   const langSelect = $('language');
   GL.issueUI.fillLanguageSelect(langSelect, [], settings.language, { auto: true, vi: true });
@@ -71,7 +73,6 @@
   });
 
   /* ---------- quick check ---------- */
-  const quickText = $('quickText');
   const results = $('results');
   const status = $('quickStatus');
   const state = { text: '', raw: [], ignored: new Set(), language: '', warning: '', seq: 0 };
@@ -195,8 +196,101 @@
     setTimeout(() => (b.textContent = t('popup_copy')), 1200);
   });
 
+  /* ---------- AI assistant (optional, user's own key) ---------- */
+  const aiBtn = $('aiBtn');
+  const aiBox = $('aiBox');
+  let aiSt = null;
+  let aiSeq = 0;
+  function aiName() {
+    return GL.settings.AI_SHORT[(settings.ai || {}).provider] || 'AI';
+  }
+  function updateAIButton() {
+    aiBtn.hidden = !GL.settings.aiReady(settings);
+    aiBtn.textContent = t('ai_chip', aiName());
+    aiBtn.title = t('ai_chipTitle', aiName());
+    if (aiBtn.hidden) closeAI();
+  }
+  function closeAI() {
+    aiSeq++;
+    aiSt = null;
+    aiBox.hidden = true;
+    aiBox.replaceChildren();
+  }
+  const aiHandlers = {
+    onAction: (a) => runAI(a),
+    onApply(target, value) {
+      closeAI();
+      handlers.onReplace({ offset: target.offset, length: target.length, text: target.text }, value);
+    },
+    onBack() {
+      if (!aiSt) return;
+      aiSt.phase = 'menu';
+      renderAI();
+    },
+    onClose: () => closeAI(),
+    onSettings: () => chrome.tabs.create({ url: chrome.runtime.getURL('src/options/options.html#ai') }),
+  };
+  function renderAI() {
+    if (!aiSt) return;
+    aiBox.hidden = false;
+    aiBox.replaceChildren(GL.issueUI.buildAI(aiSt, aiHandlers));
+  }
+  async function runAI(action) {
+    const st = aiSt;
+    if (!st) return;
+    const seq = ++aiSeq;
+    st.phase = 'loading';
+    st.action = action;
+    renderAI();
+    let res = null;
+    try {
+      res = await chrome.runtime.sendMessage({ type: 'ai', action, text: st.target.text });
+    } catch (e) {
+      res = { ok: false, error: String(e) };
+    }
+    if (seq !== aiSeq || st !== aiSt) return;
+    if (res && res.ok) {
+      st.phase = 'result';
+      st.result = res.result;
+    } else {
+      st.phase = 'error';
+      st.code = res && res.code;
+      st.error = (res && res.error) || t('ai_error');
+    }
+    renderAI();
+  }
+  aiBtn.addEventListener('click', () => {
+    const text = quickText.value;
+    let start = quickText.selectionStart;
+    let end = quickText.selectionEnd;
+    let scope = 'selection';
+    if (end - start < 2) {
+      start = 0;
+      end = text.length;
+      scope = 'whole';
+    }
+    while (end > start && /\s/.test(text[end - 1])) end--;
+    while (start < end && /\s/.test(text[start])) start++;
+    if (end <= start) {
+      quickText.focus();
+      return;
+    }
+    const s = settings.ai || {};
+    aiSt = {
+      phase: 'menu',
+      scope,
+      target: { offset: start, length: end - start, text: text.slice(start, end) },
+      provider: s.provider,
+      providerName: aiName(),
+      company: GL.settings.AI_COMPANY[s.provider] || '',
+    };
+    renderAI();
+  });
+  updateAIButton();
+
   GL.settings.onChange((next) => {
     settings = next;
+    updateAIButton();
     if (state.raw.length) render();
   });
 

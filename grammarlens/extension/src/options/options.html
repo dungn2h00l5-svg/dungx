@@ -21,6 +21,7 @@
         <a href="#general" data-i18n="opt_general"></a>
         <a href="#language" data-i18n="opt_language"></a>
         <a href="#server" data-i18n="opt_server"></a>
+        <a href="#ai" data-i18n="opt_ai"></a>
         <a href="#dictionary" data-i18n="opt_dictionary"></a>
         <a href="#rules" data-i18n="opt_rules"></a>
         <a href="#sites" data-i18n="opt_sites"></a>
@@ -134,6 +135,42 @@
           </div>
         </section>
 
+        <section id="ai" class="card">
+          <h2 data-i18n="opt_ai"></h2>
+          <p class="muted" data-i18n="opt_aiIntro"></p>
+          <label class="row stack">
+            <span data-i18n="opt_aiProvider"></span>
+            <select id="aiProvider"></select>
+          </label>
+          <div id="aiFields" class="ai-fields">
+            <label class="stack-label">
+              <span><span data-i18n="opt_aiKey"></span> <a id="aiKeyLink" target="_blank" rel="noopener noreferrer" data-i18n="opt_aiGetKey"></a></span>
+              <span class="key-row">
+                <input type="password" id="aiKey" autocomplete="off" spellcheck="false" />
+                <button type="button" class="btn ghost" id="aiKeyShow" data-i18n="opt_aiShow"></button>
+              </span>
+              <small class="muted" id="aiKeyHint"></small>
+            </label>
+            <label class="stack-label">
+              <span data-i18n="opt_aiModel"></span>
+              <input type="text" id="aiModel" list="aiModels" autocomplete="off" spellcheck="false" />
+              <datalist id="aiModels"></datalist>
+              <small class="muted" id="aiModelHint"></small>
+            </label>
+            <label class="stack-label">
+              <span data-i18n="opt_aiBaseUrl"></span>
+              <input type="url" id="aiBaseUrl" autocomplete="off" spellcheck="false" />
+              <small class="muted" data-i18n="opt_aiBaseUrlHint"></small>
+            </label>
+            <div class="test-row">
+              <button type="button" class="btn" id="aiTest" data-i18n="opt_aiTest"></button>
+              <span id="aiTestResult" class="muted"></span>
+            </div>
+            <p class="muted ai-note" data-i18n="opt_aiHowTo"></p>
+          </div>
+          <p class="muted ai-note" data-i18n="opt_aiPrivacy"></p>
+        </section>
+
         <section id="dictionary" class="card">
           <h2 data-i18n="opt_dictionary"></h2>
           <p class="muted" data-i18n="opt_dictionaryHint"></p>
@@ -175,6 +212,7 @@
     <script src="../shared/i18n.js"></script>
     <script src="../shared/matches.js"></script>
     <script src="../shared/issue-ui.js"></script>
+    <script src="../ai/ai.js"></script>
     <script src="options.js"></script>
   </body>
 </html>

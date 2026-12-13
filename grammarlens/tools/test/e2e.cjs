@@ -5,6 +5,7 @@ const path = require('path');
 const fs = require('fs');
 const http = require('http');
 const { chromium } = require('playwright');
+const aiMock = require('./ai-mock.cjs');
 
 const EXT = path.resolve(__dirname, '../../extension');
 const SHOTS = process.env.SHOTS || '';
@@ -23,6 +24,26 @@ const shot = async (page, name, opts) => {
 function serve() {
   return new Promise((resolve) => {
     const srv = http.createServer((req, res) => {
+      // Fake AI providers (OpenAI /v1/chat/completions, Gemini …:generateContent, Claude /v1/messages).
+      const kind = req.method === 'POST' ? aiMock.kindOf(req.url.split('?')[0]) : '';
+      if (kind) {
+        let data = '';
+        req.on('data', (c) => (data += c));
+        req.on('end', () => {
+          let body = {};
+          try {
+            body = JSON.parse(data);
+          } catch (e) {
+            body = {};
+          }
+          const out = aiMock.answer(kind, req.headers, body);
+          setTimeout(() => {
+            res.writeHead(out.status, { 'Content-Type': 'application/json' });
+            res.end(JSON.stringify(out.json));
+          }, 250);
+        });
+        return;
+      }
       const file = path.join(__dirname, path.basename(req.url.split('?')[0]) || 'page.html');
       if (!fs.existsSync(file)) return res.writeHead(404).end();
       res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
@@ -313,6 +334,179 @@ function serve() {
   await p4.waitForTimeout(800);
   ok((await p4.locator('.gl-card-syn').count()) === 0, 'no synonym card when the option is off');
   await setSettings({ tone: 'default', synonyms: true });
+
+  console.log('\n[11] v2.2: AI assistant (ChatGPT / Gemini / Claude, mocked – no real key)');
+  const root = (pg) => pg.locator('grammarlens-root');
+  const typeIn = async (pg, sel, text) => {
+    await pg.click(sel);
+    await pg.keyboard.press('Control+a');
+    await pg.keyboard.type(text, { delay: 2 });
+  };
+  const p5 = await ctx.newPage();
+  const p5errors = [];
+  p5.on('pageerror', (e) => p5errors.push(e.message));
+  await p5.goto(base + '/page.html');
+  // AI is off by default: selecting text shows no chip
+  await typeIn(p5, '#ta', 'In order to make a decision, I did a mistake.');
+  await p5.keyboard.press('Control+a');
+  await p5.waitForTimeout(700);
+  ok((await p5.locator('.gl-chip').count()) === 0, 'AI is off by default: no ✨ chip on selection, nothing is sent');
+  ok(aiMock.log.length === 0, 'no request reached any AI provider while AI is off');
+
+  await setSettings({ ai: { provider: 'openai', keys: { openai: 'test-key' }, models: {}, baseUrls: { openai: base + '/v1' } } });
+  await p5.waitForTimeout(300);
+  await p5.click('#ta');
+  await p5.keyboard.press('Control+a');
+  await p5.waitForSelector('.gl-chip', { timeout: 3000 }).catch(() => {});
+  const chipText = (await p5.locator('.gl-chip').textContent().catch(() => '')) || '';
+  ok(/AI/.test(chipText), 'selecting text shows the ✨ AI chip: ' + chipText);
+  await p5.locator('.gl-chip').click().catch(() => {});
+  await p5.waitForSelector('.gl-card-ai .gl-ai-act', { timeout: 3000 }).catch(() => {});
+  const acts = await p5.locator('.gl-card-ai .gl-ai-act').allTextContents();
+  ok(acts.length === 7, 'AI card offers 7 actions: ' + acts.join(' | '));
+  ok((await p5.locator('.gl-hl.gl-ai').count()) > 0, 'the text sent to the AI is highlighted');
+  ok(/ChatGPT/.test(await p5.locator('.gl-card-ai .gl-ai-prov').textContent().catch(() => '')), 'card names the provider (ChatGPT)');
+  await p5.waitForTimeout(300); // let the card finish fading in
+  await shot(p5, '11-ai-menu');
+  await p5.locator('.gl-card-ai .gl-ai-act').first().click();
+  await p5.waitForSelector('.gl-card-ai .gl-ai-apply', { timeout: 8000 }).catch(() => {});
+  const aiIns = await p5.locator('.gl-card-ai .gl-diff ins').allTextContents();
+  ok(aiIns.join(' ').includes('To decide') && aiIns.join(' ').includes('made'), 'AI answer shown as a diff: ' + JSON.stringify(aiIns));
+  ok((await p5.locator('.gl-card-ai .gl-ai-notes li').count()) >= 1, 'AI explains the change (notes)');
+  const req1 = aiMock.log[aiMock.log.length - 1];
+  ok(req1 && req1.kind === 'openai' && req1.headers.authorization === 'Bearer test-key' && req1.body.response_format && req1.body.response_format.type === 'json_schema',
+    'OpenAI request: Bearer key + JSON-schema answer format');
+  ok(req1 && /did a mistake/.test(req1.body.messages[1].content) && /rule-based checker flagged/.test(req1.body.messages[1].content),
+    'only the selected text is sent, with the offline engine\'s findings as hints');
+  await p5.waitForTimeout(150);
+  await shot(p5, '12-ai-result');
+  await p5.locator('.gl-card-ai .gl-ai-apply').first().click();
+  ok((await p5.inputValue('#ta')) === 'To decide, I made a mistake.', 'Replace applies the AI version: ' + (await p5.inputValue('#ta')));
+  ok((await p5.locator('.gl-card-ai').count()) === 0 && (await p5.locator('.gl-hl.gl-ai').count()) === 0, 'AI card and highlight close after replacing');
+
+  // issue card → "Rewrite sentence with AI"
+  await typeIn(p5, '#ta', 'She go to school yesterday. It was fun.');
+  await p5.waitForFunction(() => {
+    const b = document.querySelector('grammarlens-root')?.shadowRoot?.querySelector('.gl-badge');
+    return b && /^\d+$/.test(b.textContent);
+  }, null, { timeout: 25000 }).catch(() => {});
+  await p5.waitForTimeout(200);
+  const u5 = await p5.evaluate(() => {
+    const ta = document.getElementById('ta').getBoundingClientRect();
+    const r = [...document.querySelector('grammarlens-root').shadowRoot.querySelectorAll('.gl-u')]
+      .map((u) => u.getBoundingClientRect()).find((b) => b.top > ta.top && b.top < ta.bottom);
+    return r && { x: r.x, y: r.y, w: r.width };
+  });
+  if (u5) await p5.mouse.click(u5.x + Math.min(8, u5.w / 2), u5.y - 6);
+  await p5.waitForSelector('.gl-card .gl-ai-link', { timeout: 3000 }).catch(() => {});
+  ok((await p5.locator('.gl-card .gl-ai-link').count()) === 1, 'issue card has “✨ Rewrite sentence with AI”');
+  await p5.locator('.gl-card .gl-ai-link').click().catch(() => {});
+  await p5.waitForSelector('.gl-card-ai .gl-ai-apply', { timeout: 8000 }).catch(() => {});
+  const sentSent = aiMock.log[aiMock.log.length - 1].body.messages[1].content;
+  ok(/<text>\nShe go to school yesterday\.\n<\/text>/.test(sentSent), 'only that sentence is sent');
+  await p5.locator('.gl-card-ai .gl-ai-apply').first().click().catch(() => {});
+  ok((await p5.inputValue('#ta')) === 'She went to school yesterday. It was fun.', 'sentence rewritten by AI: ' + (await p5.inputValue('#ta')));
+
+  // panel → "Improve with AI" (whole field)
+  await typeIn(p5, '#ta', 'She go to school yesterday.');
+  await p5.waitForTimeout(1500);
+  await root(p5).locator('.gl-badge').first().click();
+  await p5.waitForSelector('.gl-panel .gl-ai-all', { timeout: 3000 }).catch(() => {});
+  await p5.locator('.gl-panel .gl-ai-all').click().catch(() => {});
+  await p5.waitForSelector('.gl-card-ai .gl-ai-apply', { timeout: 8000 }).catch(() => {});
+  await p5.locator('.gl-card-ai .gl-ai-apply').first().click().catch(() => {});
+  ok((await p5.inputValue('#ta')) === 'She went to school yesterday.', 'panel “✨ Improve with AI” rewrites the whole field: ' + (await p5.inputValue('#ta')));
+
+  // synonym card → "More from AI"
+  await typeIn(p5, '#ta', 'Important results came in.');
+  await p5.waitForTimeout(1200);
+  await p5.mouse.dblclick(ta4.x + 11 + 30, ta4.y + 11 + 12);
+  await p5.waitForSelector('.gl-card-syn .gl-ai-link', { timeout: 5000 }).catch(() => {});
+  await p5.locator('.gl-card-syn .gl-ai-link').click().catch(() => {});
+  await p5.waitForSelector('.gl-card-syn .gl-syn-ai-item', { timeout: 8000 }).catch(() => {});
+  const aiSyn = await p5.locator('.gl-card-syn .gl-syn-ai-item').allTextContents();
+  ok(aiSyn.includes('Crucial') && !aiSyn.some((w) => w.toLowerCase() === 'important'), 'AI synonyms fit the word’s capital letter, original left out: ' + aiSyn.join(', '));
+  await shot(p5, '13-ai-synonyms');
+  await p5.locator('.gl-card-syn .gl-syn-ai-item', { hasText: 'Vital' }).click().catch(() => {});
+  ok((await p5.inputValue('#ta')) === 'Vital results came in.', 'picking an AI synonym replaces the word: ' + (await p5.inputValue('#ta')));
+
+  // rich editor
+  await p5.click('#ce');
+  await p5.keyboard.press('Control+a');
+  await p5.keyboard.type('In order to make a decision, I did a mistake.', { delay: 2 });
+  await p5.keyboard.press('Control+a');
+  await p5.waitForSelector('.gl-chip', { timeout: 3000 }).catch(() => {});
+  await p5.locator('.gl-chip').click().catch(() => {});
+  await p5.locator('.gl-card-ai .gl-ai-act').first().click().catch(() => {});
+  await p5.waitForSelector('.gl-card-ai .gl-ai-apply', { timeout: 8000 }).catch(() => {});
+  await p5.locator('.gl-card-ai .gl-ai-apply').first().click().catch(() => {});
+  ok((await p5.locator('#ce').innerText()).trim() === 'To decide, I made a mistake.', 'AI works in a rich editor too: ' + (await p5.locator('#ce').innerText()).trim());
+
+  // wrong key → clear message + settings button
+  await setSettings({ ai: { provider: 'openai', keys: { openai: 'bad' }, models: {}, baseUrls: { openai: base + '/v1' } } });
+  await p5.waitForTimeout(300);
+  await p5.click('#ta');
+  await p5.keyboard.press('Control+a');
+  await p5.waitForSelector('.gl-chip', { timeout: 3000 }).catch(() => {});
+  await p5.locator('.gl-chip').click().catch(() => {});
+  await p5.locator('.gl-card-ai .gl-ai-act').first().click().catch(() => {});
+  await p5.waitForSelector('.gl-card-ai .gl-ai-err', { timeout: 8000 }).catch(() => {});
+  const errText = (await p5.locator('.gl-card-ai .gl-ai-err').textContent().catch(() => '')) || '';
+  ok(/khoá API|API key/i.test(errText) && (await p5.locator('.gl-card-ai .gl-act', { hasText: /cài đặt AI|AI settings/i }).count()) === 1, 'a rejected key gives a clear message and a settings button: ' + errText);
+  ok((await p5.inputValue('#ta')) === 'Vital results came in.', 'nothing in the text changes on an error');
+  await p5.keyboard.press('Escape');
+  ok(p5errors.length === 0, 'no page errors' + (p5errors.length ? ': ' + p5errors.join(' | ') : ''));
+
+  // options page: Gemini and Claude, tested through the same fake server
+  await opt.goto(extUrl('src/options/options.html#ai'));
+  await opt.waitForTimeout(300);
+  ok((await opt.locator('#aiProvider option').count()) === 5, 'options page lists Off + ChatGPT, Gemini, Claude, OpenAI-compatible');
+  await opt.selectOption('#aiProvider', 'gemini');
+  await opt.waitForTimeout(300);
+  ok(/aistudio\.google\.com/.test(await opt.getAttribute('#aiKeyLink', 'href')), '“Get an API key” links to Google AI Studio');
+  await opt.fill('#aiKey', 'g-key');
+  await opt.fill('#aiBaseUrl', base + '/v1beta');
+  await opt.click('#aiTest');
+  await opt.waitForSelector('#aiTestResult.ok, #aiTestResult.bad', { timeout: 8000 }).catch(() => {});
+  const gOut = await opt.locator('#aiTestResult').textContent();
+  const gReq = aiMock.log[aiMock.log.length - 1];
+  ok(/Gemini/.test(gOut) && /went/.test(gOut), 'Gemini test succeeds: ' + gOut);
+  ok(gReq.kind === 'gemini' && gReq.headers['x-goog-api-key'] === 'g-key' && gReq.body.generationConfig.responseMimeType === 'application/json', 'Gemini request: x-goog-api-key header + JSON answer');
+  const sG = (await getSettings()).ai || {};
+  ok(sG.provider === 'gemini' && sG.keys.gemini === 'g-key' && sG.keys.openai === 'bad', 'each provider keeps its own key');
+  await opt.selectOption('#aiProvider', 'anthropic');
+  await opt.waitForTimeout(300);
+  ok((await opt.inputValue('#aiKey')) === '' && /claude-opus-5-5/.test(await opt.getAttribute('#aiModel', 'placeholder')), 'Claude: empty key field, default model shown');
+  await opt.fill('#aiKey', 'a-key');
+  await opt.fill('#aiBaseUrl', base + '/v1');
+  await opt.click('#aiTest');
+  await opt.waitForSelector('#aiTestResult.ok, #aiTestResult.bad', { timeout: 8000 }).catch(() => {});
+  const aOut = await opt.locator('#aiTestResult').textContent();
+  const aReq = aiMock.log[aiMock.log.length - 1];
+  ok(/Claude/.test(aOut), 'Claude test succeeds: ' + aOut);
+  ok(aReq.kind === 'anthropic' && aReq.headers['x-api-key'] === 'a-key' && aReq.headers['anthropic-version'] && aReq.body.output_config && aReq.body.output_config.effort === 'low' && !('thinking' in aReq.body) && !('temperature' in aReq.body),
+    'Claude request: x-api-key + anthropic-version, low effort, structured output');
+  await opt.setViewportSize({ width: 1100, height: 1000 });
+  await opt.locator('#ai').scrollIntoViewIfNeeded();
+  await opt.waitForTimeout(200);
+  await shot(opt, '14-ai-options');
+
+  // popup: ✨ AI button
+  const pop = await ctx.newPage();
+  await pop.setViewportSize({ width: 420, height: 760 });
+  await pop.goto(extUrl('src/popup/popup.html'));
+  await pop.waitForTimeout(300);
+  ok(await pop.locator('#aiBtn').isVisible(), 'popup shows the ✨ AI button when AI is set up');
+  await pop.fill('#quickText', 'She go to school yesterday.');
+  await pop.click('#aiBtn');
+  await pop.locator('#aiBox .gl-ai-act').first().click().catch(() => {});
+  await pop.waitForSelector('#aiBox .gl-ai-apply', { timeout: 8000 }).catch(() => {});
+  await shot(pop, '15-ai-popup');
+  await pop.locator('#aiBox .gl-ai-apply').first().click().catch(() => {});
+  ok((await pop.inputValue('#quickText')) === 'She went to school yesterday.', 'popup AI rewrite applied: ' + (await pop.inputValue('#quickText')));
+  await setSettings({ ai: { provider: 'off', keys: {}, models: {}, baseUrls: {} } });
+  await pop.waitForTimeout(300);
+  ok(!(await pop.locator('#aiBtn').isVisible()), 'turning AI off hides the button again');
 
   await ctx.close();
   srv.close();

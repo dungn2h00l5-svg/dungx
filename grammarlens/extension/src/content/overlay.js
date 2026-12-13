@@ -22,6 +22,8 @@
   .gl-style { --gl-c: #3b82f6; }
   .gl-synonym { --gl-c: #7c3aed; }
   .gl-hl.gl-synonym { opacity: .2; }
+  .gl-ai { --gl-c: #6d28d9; }
+  .gl-hl.gl-ai { opacity: .16; }
 
   .gl-badge { position: fixed; box-sizing: border-box; width: 22px; height: 22px; border-radius: 50%; border: 2px solid #fff;
     display: flex; align-items: center; justify-content: center; cursor: pointer; pointer-events: auto; user-select: none;
@@ -57,6 +59,12 @@
   .gl-panel-foot .gl-lang { flex: 1; min-width: 120px; }
   .gl-link-btn { all: unset; cursor: pointer; color: #1f6feb; font-size: 12.5px; }
   .gl-link-btn:hover { text-decoration: underline; }
+  .gl-link-btn.gl-ai-all { color: #6d28d9; font-weight: 600; }
+  .gl-card-ai { width: 420px; max-height: min(70vh, 620px); overflow: auto; overscroll-behavior: contain; }
+  .gl-chip { position: fixed; box-sizing: border-box; pointer-events: auto; cursor: pointer; user-select: none; display: flex; align-items: center; gap: 4px;
+    padding: 4px 10px 4px 8px; border-radius: 999px; border: 1px solid #ddd3fb; background: #fff; color: #5b21b6;
+    font: 600 12.5px/1.2 system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; box-shadow: 0 4px 14px rgba(76, 29, 149, .18); animation: gl-in .12s ease-out; }
+  .gl-chip:hover { background: #6d28d9; border-color: #6d28d9; color: #fff; }
   `;
 
   let host = null;
@@ -66,6 +74,7 @@
   let cardOwner = null;
   let panel = null;
   let panelOwner = null;
+  let chip = null;
 
   function ensure() {
     if (host && host.isConnected) return shadow;
@@ -205,6 +214,62 @@
     place(card, anchor, 'card');
   }
 
+  /** AI assistant card (st and handlers: see GL.issueUI.buildAI). */
+  function showAI(owner, st, anchor, handlers) {
+    hideCard();
+    hideChip();
+    ensure();
+    card = el('div', 'gl-card gl-card-ai');
+    card.setAttribute('role', 'dialog');
+    card._anchor = anchor;
+    card._handlers = handlers;
+    card.appendChild(GL.issueUI.buildAI(st, handlers));
+    stopFocusSteal(card);
+    stage.appendChild(card);
+    cardOwner = owner;
+    place(card, anchor, 'card');
+  }
+
+  /** Re-render the open AI card in place (same owner). Returns false if it was closed meanwhile. */
+  function updateAI(owner, st) {
+    if (!card || cardOwner !== owner || !card.classList.contains('gl-card-ai')) return false;
+    card.replaceChildren(GL.issueUI.buildAI(st, card._handlers));
+    place(card, card._anchor, 'card');
+    return true;
+  }
+
+  /** Small "✨ AI" button next to a text selection. */
+  function showChip(owner, rect, label, title, onClick) {
+    hideChip();
+    ensure();
+    chip = el('div', 'gl-chip', label);
+    chip.setAttribute('role', 'button');
+    chip.title = title || '';
+    chip._owner = owner;
+    stopFocusSteal(chip);
+    chip.addEventListener('click', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      const c = chip;
+      hideChip();
+      onClick(c ? c._rect : rect);
+    });
+    chip._rect = rect;
+    stage.appendChild(chip);
+    const w = chip.offsetWidth;
+    const h = chip.offsetHeight;
+    let left = Math.min(rect.right - w, window.innerWidth - w - 8);
+    let top = rect.bottom + 6;
+    if (top + h > window.innerHeight - 8) top = rect.top - h - 6;
+    chip.style.left = Math.max(8, left) + 'px';
+    chip.style.top = Math.max(8, top) + 'px';
+  }
+
+  function hideChip() {
+    if (chip) chip.remove();
+    chip = null;
+  }
+
   function hideCard() {
     if (card) card.remove();
     const owner = cardOwner;
@@ -260,6 +325,10 @@
       b.addEventListener('click', fn);
       foot.appendChild(b);
     };
+    if (h.onAIAll) {
+      link(t('ai_improveAll'), () => h.onAIAll());
+      foot.lastChild.classList.add('gl-ai-all');
+    }
     link(t('panel_recheck'), () => h.onRecheck());
     link(t('panel_disableSite'), () => h.onDisableSite());
     link(t('panel_settings'), () => h.onSettings());
@@ -288,6 +357,7 @@
   }
 
   function destroy() {
+    hideChip();
     hideCard();
     hidePanel();
     if (host) host.remove();
@@ -301,6 +371,11 @@
     setBadge,
     showCard,
     showSynonyms,
+    showAI,
+    updateAI,
+    showChip,
+    hideChip,
+    chipOwner: () => (chip ? chip._owner : null),
     hideCard,
     cardOwner: () => cardOwner,
     showPanel,

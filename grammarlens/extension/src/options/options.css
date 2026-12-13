@@ -363,3 +363,42 @@ input:focus {
     margin-left: 0;
   }
 }
+
+/* AI assistant */
+.ai-fields {
+  display: grid;
+  gap: 12px;
+  padding: 12px 0 4px;
+}
+.ai-fields[hidden] {
+  display: none;
+}
+.stack-label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.stack-label > span:first-child {
+  font-weight: 600;
+}
+.stack-label a {
+  font-weight: 400;
+  margin-left: 8px;
+}
+.key-row {
+  display: flex;
+  gap: 8px;
+}
+.key-row input {
+  flex: 1;
+}
+.ai-note {
+  font-size: 13px;
+  margin: 8px 0 0;
+}
+#aiTestResult {
+  overflow-wrap: anywhere;
+}
+#aiKeyLink[hidden] {
+  display: none;
+}

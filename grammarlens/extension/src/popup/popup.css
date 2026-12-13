@@ -256,3 +256,28 @@ footer a {
 footer a:hover {
   text-decoration: underline;
 }
+
+/* AI assistant */
+.btn.ai {
+  color: #5b21b6;
+  border-color: #ddd3fb;
+  background: #faf8ff;
+}
+.btn.ai:hover {
+  background: #6d28d9;
+  border-color: #6d28d9;
+  color: #fff;
+}
+.ai-box {
+  margin-top: 10px;
+  border: 1px solid #e9e3fd;
+  border-radius: 10px;
+  padding: 10px 12px;
+  background: #fff;
+}
+.ai-box[hidden] {
+  display: none;
+}
+.btn[hidden] {
+  display: none;
+}

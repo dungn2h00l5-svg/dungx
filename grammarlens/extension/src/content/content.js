@@ -219,17 +219,19 @@
       this.geomKey = this.computeGeomKey();
       if (!visible) {
         this.rects = [];
-        this.synRects = [];
+        this.markRects = [];
         return;
       }
       Object.assign(L.clip.style, { left: clip.left + 'px', top: clip.top + 'px', width: clip.width + 'px', height: clip.height + 'px' });
 
-      // The word whose synonyms are shown is highlighted too, but it is not an issue.
-      const syn = this.synMatch && this.text.substr(this.synMatch.offset, this.synMatch.length) === this.synMatch.text ? this.synMatch : null;
-      const all = syn ? this.matches.concat([syn]) : this.matches;
+      // The word whose synonyms are shown (or the text sent to the AI) is highlighted too, but it is not an issue.
+      const mk = this.mark && this.text.substr(this.mark.offset, this.mark.length) === this.mark.text ? this.mark : null;
+      const all = mk ? this.matches.concat([mk]) : this.matches;
       let lists;
       if (this.isTA) {
-        lists = all.length ? TM.measureTextarea(this.el, this.text, all, UI.container()) : [];
+        // The mirror cannot nest ranges, so the mark (which may cover several issues) is measured on its own.
+        lists = this.matches.length ? TM.measureTextarea(this.el, this.text, this.matches, UI.container()) : [];
+        if (mk) lists[all.length - 1] = TM.measureTextarea(this.el, this.text, [mk], UI.container())[0];
       } else {
         if (!this.tm) this.readText();
         lists = all.map((m) => {
@@ -238,12 +240,12 @@
         });
       }
       this.rects = this.matches.map((m, i) => ({ m, rects: lists[i] || [] }));
-      this.synRects = syn ? lists[all.length - 1] || [] : [];
+      this.markRects = mk ? lists[all.length - 1] || [] : [];
 
       const frag = document.createDocumentFragment();
-      for (const r of this.synRects) {
+      for (const r of this.markRects) {
         const hl = document.createElement('div');
-        hl.className = 'gl-hl gl-synonym';
+        hl.className = 'gl-hl gl-' + mk.kind;
         hl.style.cssText = `left:${r.left - clip.left}px;top:${r.top - clip.top}px;width:${r.width}px;height:${r.height}px`;
         frag.appendChild(hl);
       }
@@ -324,7 +326,7 @@
     }
 
     handlers() {
-      return {
+      const h = {
         onReplace: (m, v) => {
           UI.hideCard();
           this.apply(m, v);
@@ -361,6 +363,26 @@
         },
         onSettings: () => send({ type: 'openOptions' }),
       };
+      if (GL.settings.aiReady(settings)) {
+        const name = GL.settings.AI_SHORT[settings.ai.provider] || 'AI';
+        h.aiName = name;
+        h.onAISentence = (m) => {
+          const anchor = this.rectOf(m) || this.layer.badge.getBoundingClientRect();
+          const sen = this.sentenceAround(m.offset, m.offset + m.length);
+          if (sen) this.openAI(sen, 'sentence', anchor, 'improve');
+        };
+        h.onAISynonyms = (res) => this.aiSynonyms(res);
+        h.onAIAll = () => {
+          this.readText();
+          const lead = this.text.length - this.text.trimStart().length;
+          const body = this.text.trim();
+          if (!body) return;
+          const anchor = this.layer.badge.getBoundingClientRect();
+          UI.hidePanel();
+          this.openAI({ offset: lead, length: body.length, text: body }, 'whole', anchor, 'improve');
+        };
+      }
+      return h;
     }
 
     openCard(hit) {
@@ -370,11 +392,145 @@
     }
 
     onCardClosed() {
-      if (this.activeMatch || this.synMatch) {
+      this.aiSeq = (this.aiSeq || 0) + 1; // a late AI answer must not reopen anything
+      if (this.activeMatch || this.mark) {
         this.activeMatch = null;
-        this.synMatch = null;
+        this.mark = null;
         this.render();
       }
+    }
+
+    /** Screen rectangle of a match (first line), or null when it is not visible. */
+    rectOf(m) {
+      const entry = this.rects.find((x) => x.m === m);
+      return entry && entry.rects.length ? entry.rects[0] : null;
+    }
+
+    /** The sentence (or line) around [start, end) as { offset, length, text }. */
+    sentenceAround(start, end) {
+      this.readText();
+      const text = this.text;
+      let a = start;
+      while (a > 0 && !/[.!?…\n]/.test(text[a - 1])) a--;
+      let b = end;
+      while (b < text.length && !/[.!?…\n]/.test(text[b])) b++;
+      while (b < text.length && /[.!?…"'”’)\]]/.test(text[b])) b++;
+      while (a < b && /\s/.test(text[a])) a++;
+      while (b > a && /\s/.test(text[b - 1])) b--;
+      if (b - a > 1200) {
+        a = Math.max(a, start - 400);
+        b = Math.min(b, end + 400);
+      }
+      return b > a ? { offset: a, length: b - a, text: text.slice(a, b) } : null;
+    }
+
+    /* ---------- AI assistant (optional, user's own key) ---------- */
+
+    /** Open the AI card for target = { offset, length, text } of this field. */
+    openAI(target, scope, anchor, action) {
+      const s = settings.ai || {};
+      const st = {
+        phase: 'menu',
+        scope,
+        target,
+        provider: s.provider,
+        providerName: GL.settings.AI_SHORT[s.provider] || 'AI',
+        company: GL.settings.AI_COMPANY[s.provider] || '',
+      };
+      UI.hideCard(); // closes any open card first (its close handler clears this.mark)
+      UI.hidePanel();
+      this.aiState = st;
+      this.activeMatch = null;
+      this.mark = { offset: target.offset, length: target.length, text: target.text, kind: 'ai', ruleId: 'GL_AI', replacements: [] };
+      this.render();
+      const box = (this.markRects && this.markRects[0]) || anchor;
+      const h = {
+        onAction: (a) => this.runAI(st, a),
+        onApply: (tg, value) => {
+          UI.hideCard();
+          this.apply({ offset: tg.offset, length: tg.length, text: tg.text, kind: 'ai', ruleId: 'GL_AI' }, value);
+        },
+        onBack: () => {
+          st.phase = 'menu';
+          UI.updateAI(this, st);
+        },
+        onClose: () => UI.hideCard(),
+        onSettings: () => {
+          UI.hideCard();
+          send({ type: 'openOptions', hash: 'ai' });
+        },
+      };
+      UI.showAI(this, st, box, h);
+      if (action) this.runAI(st, action);
+    }
+
+    async runAI(st, action) {
+      const seq = (this.aiSeq = (this.aiSeq || 0) + 1);
+      st.phase = 'loading';
+      st.action = action;
+      UI.updateAI(this, st);
+      const res = await send({ type: 'ai', action, text: st.target.text });
+      if (this.destroyed || seq !== this.aiSeq || this.aiState !== st) return;
+      if (res && res.ok) {
+        st.phase = 'result';
+        st.result = res.result;
+      } else {
+        st.phase = 'error';
+        st.code = res ? res.code : 'network';
+        st.error = res ? res.error : t('ai_error');
+      }
+      UI.updateAI(this, st);
+    }
+
+    /** Synonym card → "more from AI": words that fit this sentence, shaped like the original. */
+    async aiSynonyms(res) {
+      this.readText();
+      const word = this.text.substr(res.offset, res.length);
+      const sen = this.sentenceAround(res.offset, res.offset + res.length);
+      const r = await send({ type: 'ai', action: 'synonyms', text: word, word, sentence: sen ? sen.text : word });
+      if (!r || !r.ok) return { error: r ? r.error : t('ai_error') };
+      const cap = /^\p{Lu}/u.test(word);
+      const upper = word.length > 1 && word === word.toUpperCase();
+      const variants = r.result.variants
+        .map((v) => (upper ? v.toUpperCase() : cap ? v.charAt(0).toUpperCase() + v.slice(1) : v))
+        .filter((v) => v.toLowerCase() !== word.toLowerCase());
+      return { variants, target: { offset: res.offset, length: res.length, text: word } };
+    }
+
+    /** Text selected in this field → small "✨ AI" chip next to it. */
+    maybeShowChip() {
+      if (!GL.settings.aiReady(settings) || UI.cardOwner() === this) return;
+      this.readText();
+      const sel = this.selectionOffsets();
+      if (!sel || sel.end - sel.start < 2) {
+        if (UI.chipOwner() === this) UI.hideChip();
+        return;
+      }
+      let { start, end } = sel;
+      while (end > start && /\s/.test(this.text[end - 1])) end--;
+      while (start < end && /\s/.test(this.text[start])) start++;
+      const words = (this.text.slice(start, end).match(/[\p{L}\p{N}]+/gu) || []).length;
+      if (words < 2 || end - start > GLAI_MAX) {
+        if (UI.chipOwner() === this) UI.hideChip();
+        return;
+      }
+      const target = { offset: start, length: end - start, text: this.text.slice(start, end) };
+      let rect = null;
+      if (this.isTA) {
+        const lists = TM.measureTextarea(this.el, this.text, [{ offset: end - 1, length: 1 }], UI.container());
+        rect = lists[0] && lists[0][lists[0].length - 1];
+      } else {
+        const r = TM.rangeFor(this.tm, start, end);
+        const rs = r ? TM.rectsOfRange(r) : [];
+        rect = rs[rs.length - 1];
+      }
+      if (!rect) return;
+      const name = GL.settings.AI_SHORT[settings.ai.provider] || 'AI';
+      UI.showChip(this, rect, t('ai_chip', name), t('ai_chipTitle', name), (rc) => {
+        this.readText();
+        if (this.text.substr(target.offset, target.length) !== target.text) return;
+        this.openAI(target, 'selection', rc);
+      });
     }
 
     /** Offsets of the current selection inside the field, or null. */
@@ -418,12 +574,12 @@
             groups: res.result.groups.map((g) => Object.assign({}, g, { edits: g.edits.map(shiftEd) })),
           })
         : { offset: start, length: end - start, word, groups: [] };
-      this.synMatch = { offset: r.offset, length: r.length, text: text.substr(r.offset, r.length), kind: 'synonym', ruleId: 'GL_SYNONYM', replacements: [] };
+      this.mark = { offset: r.offset, length: r.length, text: text.substr(r.offset, r.length), kind: 'synonym', ruleId: 'GL_SYNONYM', replacements: [] };
       this.activeMatch = null;
       this.render();
-      const rect = this.synRects[0];
+      const rect = this.markRects[0];
       if (!rect) {
-        this.synMatch = null;
+        this.mark = null;
         return;
       }
       UI.showSynonyms(this, r, rect, this.handlers());
@@ -523,6 +679,7 @@
       this.ro.disconnect();
       if (UI.cardOwner() === this) UI.hideCard();
       if (UI.panelOwner() === this) UI.hidePanel();
+      if (UI.chipOwner() === this) UI.hideChip();
       this.layer.root.remove();
       fields.delete(this.el);
     }
@@ -642,13 +799,32 @@
     if (UI.isOurs(e)) return;
     UI.hideCard();
     UI.hidePanel();
+    UI.hideChip();
   }
 
   function onKeyDown(e) {
     if (e.key === 'Escape') {
       UI.hideCard();
       UI.hidePanel();
+      UI.hideChip();
     }
+  }
+
+  // A selection made with the mouse or keyboard (Shift+arrows, Ctrl+A) → "✨ AI" chip.
+  let chipTimer = 0;
+  function onSelectEnd(e) {
+    if (!active || !settings || UI.isOurs(e)) return;
+    if (e.type === 'keyup' && !(e.shiftKey || e.key === 'Shift' || ((e.ctrlKey || e.metaKey) && /^a$/i.test(e.key)))) {
+      if (e.key !== 'Shift' && !/^(Control|Meta|Alt)$/.test(e.key)) UI.hideChip();
+      return;
+    }
+    const el = editableRoot(targetOf(e));
+    const f = el && fields.get(el);
+    if (!f) return;
+    clearTimeout(chipTimer);
+    chipTimer = setTimeout(() => {
+      if (!f.destroyed) f.maybeShowChip();
+    }, 220);
   }
 
   let renderQueued = false;
@@ -669,7 +845,10 @@
   }
 
   function onScroll() {
-    UI.hideCard();
+    // The AI card stays open while its answer loads; a scroll only moves underlines.
+    const owner = UI.cardOwner();
+    if (!owner || !owner.aiState || !owner.mark || owner.mark.kind !== 'ai') UI.hideCard();
+    UI.hideChip();
     renderAll();
   }
 
@@ -699,6 +878,8 @@
     document.addEventListener('dblclick', onDblClick, true);
     document.addEventListener('pointerdown', onPointerDown, true);
     document.addEventListener('keydown', onKeyDown, true);
+    document.addEventListener('mouseup', onSelectEnd, true);
+    document.addEventListener('keyup', onSelectEnd, true);
     window.addEventListener('scroll', onScroll, { capture: true, passive: true });
     window.addEventListener('resize', renderAll, { passive: true });
     pollTimer = setInterval(poll, 400);
@@ -722,7 +903,11 @@
     document.removeEventListener('dblclick', onDblClick, true);
     document.removeEventListener('pointerdown', onPointerDown, true);
     document.removeEventListener('keydown', onKeyDown, true);
+    document.removeEventListener('mouseup', onSelectEnd, true);
+    document.removeEventListener('keyup', onSelectEnd, true);
     window.removeEventListener('scroll', onScroll, true);
+    clearTimeout(chipTimer);
+    if (stopSettings) stopSettings();
     window.removeEventListener('resize', renderAll);
     try {
       stopAll();
@@ -739,7 +924,9 @@
     document.querySelectorAll('[data-gl-autocheck]').forEach((n) => attach(n, false));
   }
 
-  const RECHECK_KEYS = ['language', 'motherTongue', 'picky', 'server', 'customServerUrl', 'premiumUsername', 'premiumApiKey', 'variants'];
+  const RECHECK_KEYS = ['language', 'motherTongue', 'picky', 'tone', 'uiLanguage', 'server', 'customServerUrl', 'premiumUsername', 'premiumApiKey', 'variants'];
+  const GLAI_MAX = 6000;
+  let stopSettings = null;
 
   async function init() {
     settings = await GL.settings.get();
@@ -749,7 +936,7 @@
     if (active) attachInitial();
     else if (isTop) report(null);
 
-    GL.settings.onChange((next, prev) => {
+    stopSettings = GL.settings.onChange((next, prev) => {
       if (dead) return;
       settings = next;
       GL.i18n.setLang(next.uiLanguage);

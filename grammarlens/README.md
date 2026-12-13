@@ -7,11 +7,45 @@ Có 2 cách dùng:
 1. **Ứng dụng độc lập** (`app/`) – mở file `GrammarLens.html` bằng trình duyệt là dùng được, giống một trang soạn thảo: dán/gõ văn bản → lỗi được gạch chân → bấm để sửa.
 2. **Tiện ích trình duyệt** (`extension/`) – gạch chân lỗi ngay khi bạn gõ trong mọi ô văn bản trên web (Gmail, Facebook, Google Forms, Canvas, LinkedIn…).
 
-LanguageTool giờ chỉ là **tuỳ chọn** trong tiện ích (cho hơn 30 ngôn ngữ khác); mặc định không dùng.
+LanguageTool giờ chỉ là **tuỳ chọn** trong tiện ích (cho hơn 30 ngôn ngữ khác); mặc định không dùng. Từ bản 2.2 có thêm **Trợ lý AI tuỳ chọn** (ChatGPT, Gemini, Claude – dùng khoá API của bạn), cũng tắt sẵn.
 
 ![Ứng dụng GrammarLens](docs/screenshots/07-app.png)
 
-## Mới trong bản 2.1: câu văn tự nhiên hơn + từ đồng nghĩa
+## Mới trong bản 2.2: Trợ lý AI (ChatGPT, Gemini, Claude) – tuỳ chọn
+
+Bộ máy ngoại tuyến vẫn là mặc định. Nếu muốn câu văn **được viết lại thật sự** (không chỉ ghép các gợi ý), bạn có thể bật thêm một trợ lý AI bằng **khoá API của chính bạn**. Khoá API là một “mật khẩu” dài do nhà cung cấp AI cấp để chương trình được gọi dịch vụ của họ; họ tính tiền theo lượng chữ gửi đi.
+
+| Bạn muốn làm gì | Cách dùng |
+|---|---|
+| Sửa lỗi & viết tự nhiên, trang trọng hơn, thân thiện hơn, ngắn gọn hơn, dễ hiểu hơn, diễn đạt khác (3 cách), dịch Việt ⇄ Anh | **Tiện ích:** bôi đen một đoạn trong ô văn bản → bấm nút **✨ AI** hiện ngay bên cạnh → chọn kiểu. **App:** khung **✨ Trợ lý AI** ở cột phải (bôi đen để chỉ gửi đoạn đó, không bôi đen = cả văn bản). **Popup:** nút **✨ AI** cạnh “Kiểm tra”. |
+| Viết lại đúng câu đang có lỗi | Trong thẻ gợi ý của một lỗi: **✨ Viết lại câu bằng AI**. |
+| Sửa cả ô văn bản | Bấm nút tròn ở góc ô → **✨ Cải thiện bằng AI** (tiện ích). |
+| Thêm từ đồng nghĩa hợp câu | Nhấp đúp một từ → **✨ Thêm gợi ý từ AI** (giữ đúng chữ hoa). |
+
+Kết quả hiện kiểu “gạch đỏ – chữ xanh” kèm **“Đã thay đổi gì”** (giải thích ngắn bằng tiếng Việt); bấm **Thay thế** để áp dụng (Ctrl+Z để hoàn tác) hoặc **Sao chép**. Nếu bạn đã sửa văn bản trong lúc chờ, câu trả lời cũ sẽ không ghi đè.
+
+**Bật trợ lý AI** – Tiện ích: Cài đặt → **Trợ lý AI (tuỳ chọn)**. App: nút **✨ AI** trên thanh trên cùng.
+
+| Dịch vụ | Lấy khoá ở đâu | Model mặc định (đổi được) |
+|---|---|---|
+| ChatGPT (OpenAI) | [platform.openai.com/api-keys](https://platform.openai.com/api-keys) | `gpt-5.4-mini` |
+| Gemini (Google) | [aistudio.google.com/apikey](https://aistudio.google.com/apikey) | `gemini-3.8-flash` |
+| Claude (Anthropic) | [console.anthropic.com/settings/keys](https://console.anthropic.com/settings/keys) | `claude-opus-5-5` |
+| Máy chủ tương thích OpenAI (Ollama, LM Studio, OpenRouter…) | Không cần khoá với Ollama trên máy bạn | `llama3.2` tại `http://localhost:11434/v1` |
+
+Dán khoá → bấm **Kiểm tra kết nối** (gửi một câu thử “She go to school yesterday.”) → thấy “Kết nối tốt” là xong.
+
+| Thẻ AI (tiện ích) | Cài đặt AI |
+|---|---|
+| ![Thẻ trợ lý AI](docs/screenshots/11-ai-card.png) | ![Cài đặt trợ lý AI](docs/screenshots/12-ai-options.png) |
+
+![App: khung Trợ lý AI](docs/screenshots/13-app-ai.png)
+
+**Quyền riêng tư của phần AI:** tắt sẵn. Chỉ khi bạn bấm một nút ✨, **đúng đoạn đã chọn** (không phải cả trang) mới được gửi tới dịch vụ bạn chọn, bằng khoá của bạn; GrammarLens không có máy chủ riêng. Khoá chỉ lưu trong trình duyệt của bạn. Đoạn văn được bọc trong thẻ `<text>` và AI được dặn không làm theo lệnh nằm trong đoạn đó.
+
+Ghi chú kỹ thuật: gọi thẳng API bằng `fetch` (không dùng SDK vì tiện ích và app không có bước build). OpenAI: Chat Completions + `response_format` JSON schema; Gemini: `generateContent` + `responseMimeType: application/json`; Claude: Messages API + `output_config` (effort thấp, JSON schema) và tự chuyển model khi bị từ chối (`fallbacks`). Mã nằm ở `ai/ai.js`.
+
+## Bản 2.1: câu văn tự nhiên hơn + từ đồng nghĩa
 
 | Tính năng | Cách dùng | Ví dụ |
 |---|---|---|
@@ -54,7 +88,7 @@ Tốc độ: nạp từ điển ~0,15 giây một lần; kiểm tra 35.000 ký t
 
 ## 1. Ứng dụng độc lập
 
-**Cách mở:** tải `dist/grammarlens-app-2.1.0.zip` → giải nén → bấm đúp `GrammarLens/GrammarLens.html` (Chrome, Edge, Cốc Cốc, Firefox, Safari đều được). Không cần cài đặt, không cần mạng.
+**Cách mở:** tải `dist/grammarlens-app-2.2.0.zip` → giải nén → bấm đúp `GrammarLens/GrammarLens.html` (Chrome, Edge, Cốc Cốc, Firefox, Safari đều được). Không cần cài đặt, không cần mạng.
 
 - Gạch chân màu: đỏ = chính tả, cam = ngữ pháp, xanh = văn phong. Bấm vào chữ bị gạch → thẻ gợi ý; hoặc bấm nút gợi ý trong danh sách bên phải.
 - Sửa xong vẫn **Ctrl+Z** để hoàn tác. Nút “Áp dụng mọi gợi ý đầu tiên” sửa tất cả một lần.
@@ -87,7 +121,7 @@ Người đang dùng bản 1.0 với “máy chủ miễn phí” sẽ được 
 ### Cài đặt (khoảng 1 phút)
 
 **Chrome, Edge, Cốc Cốc, Brave, Opera**
-1. Tải `dist/grammarlens-chrome-2.1.0.zip` rồi **giải nén** ra một thư mục (ví dụ `Documents/GrammarLens`). Đừng xoá thư mục này sau khi cài.
+1. Tải `dist/grammarlens-chrome-2.2.0.zip` rồi **giải nén** ra một thư mục (ví dụ `Documents/GrammarLens`). Đừng xoá thư mục này sau khi cài.
 2. Mở `chrome://extensions` (Edge: `edge://extensions`, Cốc Cốc: `coccoc://extensions`).
 3. Bật **Chế độ dành cho nhà phát triển** (Developer mode) – công tắc góc phải trên.
 4. Bấm **Tải tiện ích đã giải nén** (Load unpacked) → chọn thư mục vừa giải nén (có file `manifest.json`).
@@ -97,7 +131,7 @@ Người đang dùng bản 1.0 với “máy chủ miễn phí” sẽ được 
 
 **Firefox (115 trở lên)**
 1. Mở `about:debugging#/runtime/this-firefox` → **Tải tiện ích bổ sung tạm thời** (Load Temporary Add-on…).
-2. Chọn `dist/grammarlens-firefox-2.1.0.zip`.
+2. Chọn `dist/grammarlens-firefox-2.2.0.zip`.
 3. Nếu chưa thấy gạch chân: `about:addons` → GrammarLens → tab **Quyền** → bật “Truy cập dữ liệu cho mọi trang web”.
 
 Không muốn GrammarLens chạy ở một ô cụ thể (khi bạn tự làm web): thêm thuộc tính `data-grammarlens="off"` vào ô đó.
@@ -105,11 +139,13 @@ Không muốn GrammarLens chạy ở một ô cụ thể (khi bạn tự làm we
 ## Quyền riêng tư
 - Mặc định mọi thứ chạy trong trình duyệt của bạn: **không gửi văn bản đi đâu**.
 - Chỉ khi bạn tự chọn LanguageTool miễn phí/Premium trong Cài đặt, nội dung ô đang gõ (trừ đoạn tiếng Việt) mới được gửi tới máy chủ LanguageTool.
-- Cài đặt, từ điển chỉ lưu trong trình duyệt (`chrome.storage.local` / `localStorage`).
+- Trợ lý AI (tắt sẵn): chỉ khi bạn bấm nút ✨, đoạn đã chọn mới được gửi tới ChatGPT/Gemini/Claude hoặc máy chủ bạn tự cấu hình. Chính sách lưu dữ liệu là của nhà cung cấp đó.
+- Cài đặt, từ điển, khoá API chỉ lưu trong trình duyệt (`chrome.storage.local` / `localStorage`). Đừng dùng khoá API trên máy dùng chung.
 
 ## Giới hạn hiện tại
 - Bộ máy tích hợp chỉ có **tiếng Việt và tiếng Anh**. Ngữ pháp tiếng Việt (cấu trúc câu) chưa kiểm tra; tiếng Việt chủ yếu là chính tả, dấu và từ hay nhầm.
-- Bộ máy dựa trên quy tắc, nên không “hiểu nghĩa” như AI: lỗi cần hiểu ngữ cảnh rộng (ví dụ chia thì theo cả đoạn văn) có thể bị bỏ sót. “Viết lại câu” chỉ ghép các gợi ý đã có, không tự diễn đạt lại theo ý mới như Grammarly/ChatGPT.
+- Bộ máy dựa trên quy tắc, nên không “hiểu nghĩa” như AI: lỗi cần hiểu ngữ cảnh rộng (ví dụ chia thì theo cả đoạn văn) có thể bị bỏ sót. “Viết lại câu” chỉ ghép các gợi ý đã có; muốn diễn đạt lại theo ý mới thì bật **Trợ lý AI**.
+- Trợ lý AI: cần mạng và khoá API (có thể mất phí); tối đa 6.000 ký tự mỗi lần; AI đôi khi sửa sai hoặc đổi ý – hãy đọc phần “gạch đỏ – chữ xanh” trước khi bấm Thay thế. Tên model của nhà cung cấp thay đổi theo thời gian; nếu báo “không tìm thấy model”, nhập tên model mới trong Cài đặt. Ollama chạy trên máy cần cho phép trang gọi tới (biến môi trường `OLLAMA_ORIGINS`).
 - Từ đồng nghĩa: không phải từ nào cũng thay được trong mọi câu – hãy đọc lại câu sau khi thay. Tiếng Anh có ~600 mục chọn lọc + ~9.600 từ từ WordNet; tiếng Việt ~350 nhóm từ chọn lọc. Popup “Kiểm tra nhanh” chưa có nhấp đúp xem từ đồng nghĩa.
 - Tiện ích không chạy trong Google Docs/Slides/Sheets (vẽ chữ bằng canvas) và ô một dòng (`<input>`); không chạy trên trang `chrome://…`.
 - Đã kiểm thử tự động trên Chromium; Firefox chưa thử thực tế.
@@ -132,13 +168,14 @@ grammarlens/
 │   ├── src/synonyms.js     tra từ đồng nghĩa theo ngữ cảnh (GLEngine.synonyms)
 │   ├── src/engine.js       nhận diện ngôn ngữ + ghép kết quả (GLEngine.check, GLEngine.stats)
 │   └── test/run.cjs        159 bài kiểm thử
+├── ai/ai.js                ← trợ lý AI tuỳ chọn (OpenAI, Gemini, Claude, máy chủ tương thích OpenAI) · ai/test.cjs
 ├── app/                    ← ứng dụng độc lập (index.html, app.css, app.js)
-├── extension/              ← tiện ích (Manifest V3); src/engine/ là bản sao của engine/
+├── extension/              ← tiện ích (Manifest V3); src/engine/ và src/ai/ là bản sao của engine/ và ai/
 ├── tools/
 │   ├── build.py            đồng bộ engine vào tiện ích + đóng gói dist/*.zip
 │   ├── build_engine_data.py sinh engine/data từ Hunspell, wordfreq, LemmInflect
 │   ├── build_thesaurus.py  sinh engine/data/thes-en.js từ WordNet 3.0
-│   └── test/               app.cjs (kiểm thử app) · e2e.cjs (kiểm thử tiện ích)
+│   └── test/               app.cjs (kiểm thử app) · e2e.cjs (kiểm thử tiện ích) · ai-mock.cjs (AI giả lập)
 ├── THIRD_PARTY_NOTICES.md  giấy phép dữ liệu bên thứ ba
 └── dist/                   file zip sẵn để dùng
 ```
@@ -160,6 +197,7 @@ GLEngine.stats(text, { uiLang: 'vi' }); // → { words, sentences, avgSentence, 
 
 ```bash
 node engine/test/run.cjs          # 159 bài kiểm thử bộ máy
+node ai/test.cjs                  # 38 bài kiểm thử trợ lý AI (giả lập, không cần khoá)
 node tools/test/app.cjs           # kiểm thử ứng dụng độc lập (Playwright + Chromium)
 node tools/test/e2e.cjs           # kiểm thử tiện ích, không cần Internet
 python3 tools/build.py            # đồng bộ engine vào tiện ích + tạo dist/*.zip

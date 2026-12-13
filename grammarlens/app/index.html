@@ -33,6 +33,7 @@
           </select>
         </label>
         <label class="check"><input type="checkbox" id="picky" /> <span data-t="picky">Soát kỹ</span></label>
+        <button class="ghost ai-gear" id="aiSettingsBtn" data-t="aiSetupBtn">✨ AI</button>
         <button class="ghost" id="uiLang" title="English / Tiếng Việt">EN</button>
       </div>
     </header>
@@ -69,6 +70,10 @@
           <button id="fixAll" class="primary" data-t="fixAll" disabled>Sửa tất cả gợi ý đầu tiên</button>
         </div>
         <ol class="issues" id="issues"></ol>
+        <details class="ai-panel" id="aiPanel" open>
+          <summary><span data-t="aiTitle">✨ Trợ lý AI</span> <span class="ai-prov" id="aiProv"></span></summary>
+          <div id="aiBody"></div>
+        </details>
         <details class="rewrites" id="rewritesBox" open>
           <summary><span data-t="rewriteTitle">Viết lại câu</span> (<span id="rwCount">0</span>)</summary>
           <p class="rw-help" data-t="rewriteHelp">Câu có từ hai gợi ý trở lên được viết lại hoàn chỉnh để bạn so sánh.</p>
@@ -88,6 +93,38 @@
 
     <div class="card" id="card" hidden></div>
 
+    <dialog id="aiDialog" class="ai-dialog">
+      <form method="dialog" id="aiForm">
+        <h2 data-t="aiDlgTitle">Cài đặt trợ lý AI</h2>
+        <p class="muted" data-t="aiIntro"></p>
+        <label><span data-t="aiProvider">Dịch vụ AI</span><select id="aiProvider"></select></label>
+        <div id="aiFields">
+          <label>
+            <span><span data-t="aiKey">Khoá API</span> <a id="aiKeyLink" target="_blank" rel="noopener noreferrer" data-t="aiGetKey">Lấy khoá API</a></span>
+            <span class="key-row"><input type="password" id="aiKey" autocomplete="off" spellcheck="false" /><button type="button" class="ghost" id="aiKeyShow" data-t="aiShow">Hiện</button></span>
+            <small class="muted" id="aiKeyHint"></small>
+          </label>
+          <label>
+            <span data-t="aiModel">Model</span>
+            <input type="text" id="aiModel" list="aiModels" autocomplete="off" spellcheck="false" />
+            <datalist id="aiModels"></datalist>
+            <small class="muted" id="aiModelHint"></small>
+          </label>
+          <label>
+            <span data-t="aiBaseUrl">Địa chỉ API (nâng cao)</span>
+            <input type="url" id="aiBaseUrl" autocomplete="off" spellcheck="false" />
+            <small class="muted" data-t="aiBaseUrlHint"></small>
+          </label>
+          <div class="test-row"><button type="button" id="aiTest" data-t="aiTest">Kiểm tra kết nối</button><span id="aiTestResult" class="muted"></span></div>
+        </div>
+        <p class="muted small" data-t="aiPrivacyNote"></p>
+        <div class="dlg-actions">
+          <button type="button" class="ghost" id="aiCancel" data-t="close">Đóng</button>
+          <button type="submit" class="primary" id="aiSave" data-t="aiSave">Lưu</button>
+        </div>
+      </form>
+    </dialog>
+
     <p class="foot" data-t="foot">
       GrammarLens chạy hoàn toàn trên máy bạn. Từ điển tiếng Anh: Hunspell en_US (MIT/BSD); tần suất từ: wordfreq (CC BY-SA 4.0).
     </p>
@@ -105,6 +142,7 @@
     <script src="../engine/src/common.js"></script>
     <script src="../engine/src/synonyms.js"></script>
     <script src="../engine/src/engine.js"></script>
+    <script src="../ai/ai.js"></script>
     <script src="app.js"></script>
   </body>
 </html>

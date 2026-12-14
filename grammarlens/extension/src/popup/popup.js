@@ -207,7 +207,7 @@
   function updateAIButton() {
     aiBtn.hidden = !GL.settings.aiReady(settings);
     aiBtn.textContent = t('ai_chip', aiName());
-    aiBtn.title = t('ai_chipTitle', aiName());
+    aiBtn.title = t('ai_chipTitle2', GL.settings.aiDest(settings));
     if (aiBtn.hidden) closeAI();
   }
   function closeAI() {
@@ -256,6 +256,7 @@
       st.phase = 'error';
       st.code = res && res.code;
       st.error = (res && res.error) || t('ai_error');
+      st.fallback = (res && res.fallback) || null;
     }
     renderAI();
   }
@@ -283,6 +284,7 @@
       provider: s.provider,
       providerName: aiName(),
       company: GL.settings.AI_COMPANY[s.provider] || '',
+      dest: GL.settings.aiDest(settings),
     };
     renderAI();
   });

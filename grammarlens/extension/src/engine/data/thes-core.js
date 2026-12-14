@@ -596,6 +596,7 @@ article|n|piece, paper, essay, report, story
 paper|n|article, essay, study, report, document
 essay|n|paper, composition, article, piece, assignment
 book|n|publication, volume, text, work, title
+book|v|reserve, arrange, schedule, order
 story|n|tale, account, narrative, report, plot
 picture|n|image, photo, photograph, illustration, drawing
 meeting|n|conference, session, gathering, assembly

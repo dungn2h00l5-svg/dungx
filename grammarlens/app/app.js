@@ -106,8 +106,8 @@
     aiTitle: ['✨ Trợ lý AI', '✨ AI assistant'],
     aiSetupBtn: ['✨ AI', '✨ AI'],
     aiIntro: [
-      'Dùng ChatGPT, Gemini hoặc Claude để viết lại câu tự nhiên hơn, đổi giọng văn, rút gọn, diễn đạt khác và dịch Việt ⇄ Anh. Cần khoá API (mã truy cập) của chính bạn; nhà cung cấp có thể tính phí theo lượng dùng.',
-      'Use ChatGPT, Gemini or Claude to make text sound natural, change the tone, shorten, paraphrase and translate Vietnamese ⇄ English. Needs your own API key; the provider may charge for usage.',
+      'Dùng Gemini, ChatGPT hoặc Claude để viết lại câu tiếng Anh tự nhiên hơn, đổi giọng văn, rút gọn, diễn đạt khác và dịch Việt ⇄ Anh. Mặc định tắt. Cần khoá API (mã truy cập) của chính bạn; tối đa 2.000 ký tự mỗi lần.',
+      'Use Gemini, ChatGPT or Claude to make English text sound natural, change the tone, shorten, paraphrase and translate Vietnamese ⇄ English. Off by default. Needs your own API key; at most 2,000 characters at a time.',
     ],
     aiOffText: ['Trợ lý AI đang tắt. Kiểm tra lỗi vẫn chạy ngoại tuyến như bình thường.', 'The AI assistant is off. Checking still runs offline as usual.'],
     aiSetup: ['Bật trợ lý AI…', 'Turn on the AI assistant…'],
@@ -125,8 +125,16 @@
     aiOption: ['Cách {n}', 'Option {n}'],
     aiNoChange: ['Không cần sửa – đoạn này đã ổn.', 'No change needed – this already reads well.'],
     aiStale: ['Văn bản đã thay đổi từ lúc gửi – hãy chạy lại.', 'The text changed since it was sent – run it again.'],
-    aiPrivacy: ['Đoạn này được gửi tới {c} bằng khoá API của bạn.', 'This text is sent to {c} with your API key.'],
-    aiPrivacyCustom: ['Đoạn này được gửi tới máy chủ AI bạn đã cấu hình.', 'This text is sent to the AI server you configured.'],
+    aiPrivacy: ['Chỉ khi bạn bấm, đoạn này mới được gửi tới {c} bằng khoá API của bạn.', 'Only when you click is this text sent to {c} with your API key.'],
+    aiSend: ['Bấm một kiểu bên dưới để gửi {n} ký tự này tới {c}.', 'Click a style below to send these {n} characters to {c}.'],
+    aiTooLong: ['Quá 2.000 ký tự: hãy bôi đen một đoạn ngắn hơn để gửi cho AI.', 'Over 2,000 characters: select a shorter part to send to the AI.'],
+    aiDest: ['→ gửi câu này tới {c}', '→ sends this sentence to {c}'],
+    aiFallback: ['Bộ máy ngoại tuyến gợi ý (không cần mạng)', 'Offline engine suggestion (no internet needed)'],
+    aiFallbackNone: ['Bộ máy ngoại tuyến không thấy lỗi nào trong đoạn này.', 'The offline engine found nothing to fix here.'],
+    aiRecommended: ['nên dùng, có gói miễn phí', 'recommended, has a free tier'],
+    aiBill_free: ['Gemini có gói miễn phí nhưng giới hạn rất thấp (số lần gọi mỗi phút/ngày, xem trong Google AI Studio). Khi vượt giới hạn sẽ báo lỗi 429 và tạm dùng bộ máy ngoại tuyến.', 'Gemini has a free tier with very low limits (requests per minute/day; see Google AI Studio). Over the limit you get error 429 and the offline engine is used instead.'],
+    aiBill_paid: ['API này tính phí riêng theo lượng dùng, không đi kèm gói ChatGPT Plus hay Claude Pro. Cần nạp tiền vào tài khoản API trước.', 'This API is billed separately by usage and is not included in ChatGPT Plus or Claude Pro. Add credit to the API account first.'],
+    aiBill_own: ['Máy chủ của bạn (ví dụ Ollama chạy trên máy): không mất phí API; văn bản chỉ gửi tới địa chỉ bạn nhập.', 'Your own server (for example Ollama on this computer): no API fees; text goes only to the address you enter.'],
     aiSentence: ['✨ Viết lại câu bằng AI', '✨ Rewrite sentence with AI'],
     aiMoreSyn: ['✨ Thêm gợi ý từ AI', '✨ More from AI'],
     aiSynGroup: ['Gợi ý của {p}', 'Suggested by {p}'],
@@ -135,7 +143,7 @@
     aiOff: ['Tắt (mặc định – không gửi gì ra ngoài)', 'Off (default – nothing is sent anywhere)'],
     aiKey: ['Khoá API', 'API key'],
     aiGetKey: ['Lấy khoá API', 'Get an API key'],
-    aiKeyHint: ['Lưu trong trình duyệt này và chỉ gửi tới {c} khi bạn bấm một nút AI.', 'Stored in this browser and sent only to {c} when you press an AI button.'],
+    aiKeyHint: ['Lưu trong trình duyệt này (localStorage của app) và chỉ gửi tới {c} khi bạn bấm một nút AI.', 'Stored in this browser (the app’s localStorage) and sent only to {c} when you press an AI button.'],
     aiShow: ['Hiện', 'Show'],
     aiHide: ['Ẩn', 'Hide'],
     aiModel: ['Model', 'Model'],
@@ -544,7 +552,7 @@
           diffHtml(m.rewrite.original, m.rewrite.value) +
           '</div><button class="rw-apply" data-act="rewrite">' + esc(T('rewriteApply')) + '</button></div>'
         : '') +
-      (aiReady() ? '<button class="ai-link" data-act="ai">' + esc(T('aiSentence')) + '</button>' : '');
+      (aiReady() ? '<div class="ai-linkrow"><button class="ai-link" data-act="ai">' + esc(T('aiSentence')) + '</button><span class="ai-dest">' + esc(T('aiDest', { c: aiDest() })) + '</span></div>' : '');
     card.dataset.i = i;
     card.hidden = false;
     placeCard();
@@ -580,7 +588,7 @@
       '<div class="card-head"><span class="kind syn">' + esc(T('synTitle')) + '</span><b class="syn-word">' + esc(s.word) + '</b>' +
       '<button class="close" data-act="close" aria-label="' + esc(T('close')) + '">×</button></div>' +
       groups +
-      (aiReady() ? '<div class="syn-ai"><button class="ai-link" data-act="aisyn">' + esc(T('aiMoreSyn')) + '</button></div>' : '') +
+      (aiReady() ? '<div class="syn-ai ai-linkrow"><button class="ai-link" data-act="aisyn">' + esc(T('aiMoreSyn')) + '</button><span class="ai-dest">' + esc(T('aiDest', { c: aiDest() })) + '</span></div>' : '') +
       (s.groups.length ? '<p class="src">' + esc(T('synSource')) + '</p>' : '');
     card.dataset.mode = 'syn';
     card.hidden = false;
@@ -776,6 +784,7 @@
   const ai = { st: null, seq: 0, ctl: null };
   const aiProv = () => (AI && AI.PROVIDERS[aiCfg.provider]) || null;
   const aiName = () => (aiProv() ? aiProv().short : 'AI');
+  const aiDest = () => (AI ? AI.destination(aiCfg.provider, aiCfg.baseUrls[aiCfg.provider]) : 'AI');
   function aiConfig(c) {
     c = c || aiCfg;
     return { provider: c.provider, apiKey: c.keys[c.provider], model: c.models[c.provider], baseUrl: c.baseUrls[c.provider] };
@@ -806,6 +815,22 @@
     if (!el || (ai.st && ai.st.phase !== 'menu')) return;
     const tg = aiTarget();
     el.textContent = T(tg.scope === 'sel' ? 'aiScopeSel' : 'aiScopeAll', { n: countWords(tg.text) });
+    const send = $('aiSend');
+    if (send) {
+      const long = tg.text.length > AI.MAX_CHARS;
+      send.textContent = long ? T('aiTooLong') : T('aiSend', { n: tg.text.length.toLocaleString(ui === 'en' ? 'en-US' : 'vi-VN'), c: aiDest() });
+      send.classList.toggle('warn', long);
+    }
+  }
+
+  /** Offline fallback when the AI fails: the engine's own fixes for the same text. */
+  function offlineFix(text) {
+    try {
+      const r = E.check(text, { language: langSel.value, uiLang: ui, dictionary: dict, picky: pickyEl.checked, tone: toneSel.value });
+      return AI.applyMatches(text, r.matches) || { value: null, count: 0 };
+    } catch (e) {
+      return null;
+    }
   }
 
   /** Engine findings inside the target, given to the AI as hints for "improve". */
@@ -824,10 +849,11 @@
       return;
     }
     const st = ai.st;
-    const privacy = '<p class="ai-privacy">' + esc(aiProv().company ? T('aiPrivacy', { c: aiProv().company }) : T('aiPrivacyCustom')) + '</p>';
+    const privacy = '<p class="ai-privacy">' + esc(T('aiPrivacy', { c: aiDest() })) + '</p>';
     if (!st || st.phase === 'menu') {
       body.innerHTML =
         '<div class="ai-scope" id="aiScope"></div><p class="ai-hint">' + esc(T('aiScopeHint')) + '</p>' +
+        '<p class="ai-send" id="aiSend"></p>' +
         '<div class="ai-acts">' + AI.MENU.map((a) => '<button data-ai-act="' + a + '">' + esc(AI.label(a, ui)) + '</button>').join('') + '</div>' + privacy;
       updateAIScope();
       return;
@@ -841,7 +867,15 @@
     const back = '<div class="ai-foot"><button class="ghost small" data-ai="back">' + esc(T('aiBack')) + '</button>' +
       '<button class="ghost small" data-ai-act="' + st.action + '">' + esc(T('aiRetry')) + '</button></div>';
     if (st.phase === 'error') {
-      body.innerHTML = head + '<div class="ai-err">' + esc(st.error) + '</div>' + back +
+      let fb = '';
+      if (st.fallback) {
+        fb = '<div class="ai-var ai-fallback"><div class="lbl">' + esc(T('aiFallback')) + '</div>' +
+          (st.fallback.value
+            ? '<div class="diff">' + diffHtml(st.target.text, st.fallback.value) + '</div><div class="ai-row"><button class="primary small" data-ai-fb="1">' + esc(T('aiApply')) + '</button></div>'
+            : '<div class="ai-same">' + esc(T('aiFallbackNone')) + '</div>') +
+          '</div>';
+      }
+      body.innerHTML = head + '<div class="ai-err">' + esc(st.error) + '</div>' + fb + back +
         (/^(nokey|key|model|off)$/.test(st.code || '') ? '<button class="ai-setup" data-ai="settings">' + esc(T('aiDlgTitle')) + '</button>' : '');
       return;
     }
@@ -884,6 +918,8 @@
       st.phase = 'error';
       st.code = e.code;
       st.error = AI.message(e, ui);
+      // The offline engine takes over (it cannot translate).
+      if (action !== 'translate' && e.code !== 'abort') st.fallback = offlineFix(tg.text);
     }
     if (seq !== ai.seq) return;
     ai.ctl = null;
@@ -892,7 +928,8 @@
 
   function aiApply(k) {
     const st = ai.st;
-    if (!st || !st.result) return;
+    const fromFallback = k === 'fb';
+    if (!st || (fromFallback ? !(st.fallback && st.fallback.value) : !st.result)) return;
     const tg = st.target;
     if (ta.value.substr(tg.offset, tg.length) !== tg.text) {
       st.phase = 'error';
@@ -900,7 +937,7 @@
       st.error = T('aiStale');
       return renderAI();
     }
-    const v = st.result.variants[k];
+    const v = fromFallback ? st.fallback.value : st.result.variants[k];
     // keep the text's own leading/trailing spaces (the target was trimmed)
     const value = st.action === 'translate' ? v.trim() : v.replace(/^\s+|\s+$/g, '');
     hideCard();
@@ -967,13 +1004,15 @@
   let shownProv = 'off'; // provider whose fields are on screen
   function fillAIForm() {
     const sel = $('aiProvider');
-    sel.innerHTML = '<option value="off">' + esc(T('aiOff')) + '</option>' + Object.values(AI.PROVIDERS).map((p) => '<option value="' + p.id + '">' + esc(p.name) + '</option>').join('');
+    sel.innerHTML = '<option value="off">' + esc(T('aiOff')) + '</option>' + Object.values(AI.PROVIDERS).map((p) => '<option value="' + p.id + '">' + esc(p.name + (p.id === AI.DEFAULT_PROVIDER ? ' – ' + T('aiRecommended') : '')) + '</option>').join('');
     sel.value = AI.PROVIDERS[draft.provider] ? draft.provider : 'off';
     shownProv = sel.value;
     const p = AI.PROVIDERS[sel.value];
     $('aiFields').hidden = !p;
+    $('aiBilling').hidden = !p;
     $('aiTestResult').textContent = '';
     if (!p) return;
+    $('aiBilling').textContent = T('aiBill_' + p.billing);
     $('aiKey').value = draft.keys[p.id] || '';
     $('aiModel').value = draft.models[p.id] || '';
     $('aiBaseUrl').value = draft.baseUrls[p.id] || '';
@@ -981,7 +1020,7 @@
     $('aiBaseUrl').placeholder = p.base;
     $('aiKey').placeholder = p.keyOptional ? (ui === 'en' ? '(optional)' : '(không bắt buộc)') : '';
     $('aiModelHint').textContent = T('aiModelHint', { m: p.model });
-    $('aiKeyHint').textContent = T('aiKeyHint', { c: p.company || p.base });
+    $('aiKeyHint').textContent = T('aiKeyHint', { c: AI.destination(p.id, draft.baseUrls[p.id]) });
     $('aiKeyLink').hidden = !p.keyUrl;
     if (p.keyUrl) $('aiKeyLink').href = p.keyUrl;
     $('aiModels').innerHTML = p.models.map((m) => '<option value="' + esc(m) + '">').join('');
@@ -995,9 +1034,10 @@
     }
     draft.provider = $('aiProvider').value;
   }
-  function openAISettings() {
+  function openAISettings(turnOn) {
     if (!AI) return;
     draft = JSON.parse(JSON.stringify(aiCfg));
+    if (turnOn === true && !AI.PROVIDERS[draft.provider]) draft.provider = AI.DEFAULT_PROVIDER; // free tier
     fillAIForm();
     if (dlg.showModal) dlg.showModal();
     else dlg.setAttribute('open', '');
@@ -1034,12 +1074,13 @@
     renderAI();
     toast(T('aiSaved'));
   });
-  $('aiSettingsBtn').addEventListener('click', openAISettings);
+  $('aiSettingsBtn').addEventListener('click', () => openAISettings());
   $('aiBody').addEventListener('click', async (e) => {
     const b = e.target.closest('button');
     if (!b) return;
     if (b.dataset.aiAct) runAI(b.dataset.aiAct);
     else if (b.dataset.aiApply !== undefined) aiApply(Number(b.dataset.aiApply));
+    else if (b.dataset.aiFb !== undefined) aiApply('fb');
     else if (b.dataset.aiCopy !== undefined) {
       const v = ai.st && ai.st.result && ai.st.result.variants[Number(b.dataset.aiCopy)];
       if (!v) return;
@@ -1054,7 +1095,7 @@
       ai.seq++;
       ai.st = null;
       renderAI();
-    } else if (b.dataset.ai === 'settings') openAISettings();
+    } else if (b.dataset.ai === 'settings') openAISettings(b.classList.contains('ai-setup'));
   });
   // keep the AI panel's "Selection · n words" line current
   ['select', 'keyup', 'mouseup'].forEach((ev) => ta.addEventListener(ev, () => updateAIScope()));

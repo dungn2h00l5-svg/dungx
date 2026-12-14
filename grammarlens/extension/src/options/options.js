@@ -95,11 +95,17 @@
     out.textContent = res && res.ok ? t('opt_testOk', res.info) : t('opt_testFail', (res && res.error) || '?');
   });
 
-  /* ---------- AI assistant ---------- */
+  /* ---------- AI assistant ----------
+   * The key is written once, through the service worker ("aiSetKey"), and never read back:
+   * this page only learns whether a key exists (settings.ai.hasKey).
+   */
   const AI = globalThis.GLAI;
   const aiTimers = {};
+  let keyProv = null; // provider whose key field is on screen
   function aiState() {
-    return Object.assign({ provider: 'off', keys: {}, models: {}, baseUrls: {} }, settings.ai || {});
+    const ai = Object.assign({ provider: 'off', models: {}, baseUrls: {}, hasKey: {} }, settings.ai || {});
+    delete ai.keys;
+    return ai;
   }
   function fillAI() {
     const ai = aiState();
@@ -112,23 +118,30 @@
         sel.appendChild(o);
       };
       add('off', t('opt_aiOff'));
-      for (const p of Object.values(AI.PROVIDERS)) add(p.id, p.name);
+      for (const p of Object.values(AI.PROVIDERS)) add(p.id, p.name + (p.id === AI.DEFAULT_PROVIDER ? ' – ' + t('opt_aiRecommended') : ''));
     }
     sel.value = ai.provider in AI.PROVIDERS ? ai.provider : 'off';
     const p = AI.PROVIDERS[sel.value];
     $('aiFields').hidden = !p;
+    $('aiBilling').hidden = !p;
     if (!p) return;
+    $('aiBilling').textContent = t('opt_aiBill_' + p.billing);
     const setVal = (id, v) => {
       if (document.activeElement !== $(id)) $(id).value = v || '';
     };
-    setVal('aiKey', ai.keys[p.id]);
+    const has = !!ai.hasKey[p.id];
+    // A key being typed survives re-renders (settings can change in another tab meanwhile);
+    // the field is emptied only when the provider changes or after the key is saved.
+    if (keyProv !== p.id) $('aiKey').value = '';
+    keyProv = p.id;
+    $('aiKey').placeholder = has ? t('opt_aiKeySaved') : p.keyOptional ? '(optional)' : '';
+    $('aiKeyClear').hidden = !has;
     setVal('aiModel', ai.models[p.id]);
     setVal('aiBaseUrl', ai.baseUrls[p.id]);
     $('aiModel').placeholder = p.model;
     $('aiBaseUrl').placeholder = p.base;
     $('aiModelHint').textContent = t('opt_aiModelHint', p.model);
-    $('aiKeyHint').textContent = t('opt_aiKeyHint', p.company || $('aiBaseUrl').value || p.base);
-    $('aiKey').placeholder = p.keyOptional ? '(optional)' : '';
+    $('aiKeyHint').textContent = t('opt_aiKeyHint', AI.destination(p.id, $('aiBaseUrl').value));
     const link = $('aiKeyLink');
     link.hidden = !p.keyUrl;
     if (p.keyUrl) link.href = p.keyUrl;
@@ -140,28 +153,46 @@
       dl.appendChild(o);
     }
   }
-  /** settings.ai with the values typed on this page (saved or not). */
+  /** settings.ai with the model and address typed on this page (no key: keys are stored apart). */
   function aiFromInputs() {
     const ai = aiState();
     const id = $('aiProvider').value;
-    const next = { provider: id, keys: Object.assign({}, ai.keys), models: Object.assign({}, ai.models), baseUrls: Object.assign({}, ai.baseUrls) };
+    const next = { provider: id, models: Object.assign({}, ai.models), baseUrls: Object.assign({}, ai.baseUrls), hasKey: Object.assign({}, ai.hasKey) };
     if (AI.PROVIDERS[id]) {
-      next.keys[id] = $('aiKey').value.trim();
       next.models[id] = $('aiModel').value.trim();
       next.baseUrls[id] = $('aiBaseUrl').value.trim();
     }
     return next;
   }
+  async function saveKey(value) {
+    const provider = $('aiProvider').value;
+    if (!AI.PROVIDERS[provider]) return;
+    const res = await chrome.runtime.sendMessage({ type: 'aiSetKey', provider, key: value });
+    if (res && res.ok) {
+      settings = await GL.settings.get();
+      if ($('aiKey').value.trim() === value || !value) $('aiKey').value = ''; // saved: show “saved” instead
+      fillAI();
+    }
+  }
   $('aiProvider').addEventListener('change', () => {
     $('aiTestResult').textContent = '';
     save({ ai: Object.assign(aiState(), { provider: $('aiProvider').value }) }).then(fillAI);
   });
-  ['aiKey', 'aiModel', 'aiBaseUrl'].forEach((id) =>
+  ['aiModel', 'aiBaseUrl'].forEach((id) =>
     $(id).addEventListener('input', () => {
       clearTimeout(aiTimers[id]);
       aiTimers[id] = setTimeout(() => save({ ai: aiFromInputs() }), 500);
     })
   );
+  $('aiKey').addEventListener('input', () => {
+    clearTimeout(aiTimers.key);
+    const v = $('aiKey').value.trim();
+    if (v) aiTimers.key = setTimeout(() => saveKey(v), 600);
+  });
+  $('aiKeyClear').addEventListener('click', () => {
+    clearTimeout(aiTimers.key);
+    saveKey('');
+  });
   $('aiKeyShow').addEventListener('click', () => {
     const k = $('aiKey');
     k.type = k.type === 'password' ? 'text' : 'password';
@@ -170,11 +201,13 @@
   $('aiTest').addEventListener('click', async () => {
     const out = $('aiTestResult');
     const ai = aiFromInputs();
+    const typed = $('aiKey').value.trim();
     Object.values(aiTimers).forEach(clearTimeout);
     await save({ ai });
+    if (typed) await saveKey(typed);
     out.className = 'muted';
     out.textContent = t('opt_aiTesting');
-    const res = await chrome.runtime.sendMessage({ type: 'aiTest', settings: { ai } });
+    const res = await chrome.runtime.sendMessage({ type: 'aiTest', ai: { provider: ai.provider, models: ai.models, baseUrls: ai.baseUrls } });
     out.className = res && res.ok ? 'ok' : 'bad';
     out.textContent = res && res.ok ? t('opt_aiTestOk', res.info, res.sample) : (res && res.error) || '?';
   });

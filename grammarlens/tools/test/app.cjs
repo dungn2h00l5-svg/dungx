@@ -236,11 +236,13 @@ const settle = (page) => page.waitForFunction(() => document.getElementById('sta
   await settle(ap);
   ok(await ap.isVisible('#aiBody .ai-setup'), 'AI is off by default; the panel offers to turn it on');
   ok(aiMock.log.length === 0, 'nothing is sent while AI is off');
-  await ap.click('#aiSettingsBtn');
+  await ap.click('#aiBody .ai-setup');
   ok(await ap.isVisible('#aiDialog'), 'AI settings dialog opens');
-  ok((await ap.$$('#aiProvider option')).length === 5, 'Off + ChatGPT, Gemini, Claude, OpenAI-compatible');
+  ok((await ap.$$('#aiProvider option')).length === 5, 'Off + Gemini, ChatGPT, Claude, OpenAI-compatible');
+  ok((await ap.inputValue('#aiProvider')) === 'gemini' && /429/.test(await ap.textContent('#aiBilling')), 'turning AI on picks Gemini (free tier, limits and 429 explained)');
   await ap.selectOption('#aiProvider', 'openai');
   ok(/platform\.openai\.com/.test(await ap.getAttribute('#aiKeyLink', 'href')), '“Get an API key” links to OpenAI');
+  ok(/ChatGPT Plus/.test(await ap.textContent('#aiBilling')), 'OpenAI: API billed separately from ChatGPT Plus');
   await ap.fill('#aiKey', 'test-key');
   await ap.click('#aiTest');
   await ap.waitForSelector('#aiTestResult.ok, #aiTestResult.bad', { timeout: 8000 });
@@ -257,6 +259,7 @@ const settle = (page) => page.waitForFunction(() => document.getElementById('sta
     ta.dispatchEvent(new Event('select'));
   });
   ok(/· 10 từ/.test(await ap.textContent('#aiScope')) && /chọn/.test(await ap.textContent('#aiScope')), 'panel acts on the selection: ' + (await ap.textContent('#aiScope')));
+  ok(/45 ký tự/.test(await ap.textContent('#aiSend')) && /OpenAI \(ChatGPT\)/.test(await ap.textContent('#aiSend')), 'next to the buttons: what is sent and to whom: ' + (await ap.textContent('#aiSend')));
   await shot(ap, 'app-ai-menu');
   await ap.click('#aiBody [data-ai-act="improve"]');
   await ap.waitForSelector('#aiBody [data-ai-apply]', { timeout: 8000 });
@@ -276,6 +279,7 @@ const settle = (page) => page.waitForFunction(() => document.getElementById('sta
   await settle(ap);
   await ap.click('.issue:has(s:text-is("go")) .m');
   ok(await ap.isVisible('#card .ai-link'), 'issue card offers “✨ Rewrite sentence with AI”');
+  ok(/OpenAI \(ChatGPT\)/.test(await ap.textContent('#card .ai-dest')), 'the card says where the sentence goes');
   await ap.click('#card .ai-link');
   await ap.waitForSelector('#aiBody [data-ai-apply]', { timeout: 8000 });
   ok(/<text>\nShe go to school yesterday\.\n<\/text>/.test(aiMock.log[aiMock.log.length - 1].body.messages[1].content), 'only that sentence is sent');
@@ -344,6 +348,25 @@ const settle = (page) => page.waitForFunction(() => document.getElementById('sta
   await ap.waitForSelector('#aiBody .ai-err', { timeout: 8000 });
   ok(/khoá API/i.test(await ap.textContent('#aiBody .ai-err')) && (await ap.isVisible('#aiBody [data-ai="settings"]')), 'wrong key → clear message + settings button: ' + (await ap.textContent('#aiBody .ai-err')));
   ok((await ap.inputValue('#text')) === 'Tôi đã mắc một lỗi.', 'text unchanged on error');
+  // Gemini free tier used up → 429 message, then the offline engine's fix to review
+  await ap.click('#aiSettingsBtn');
+  await ap.selectOption('#aiProvider', 'gemini');
+  await ap.fill('#aiKey', 'limit');
+  await ap.click('#aiSave');
+  await ap.fill('#text', 'She go to school yesterday.');
+  await settle(ap);
+  await ap.click('#aiBody [data-ai="back"]').catch(() => {});
+  await ap.click('#aiBody [data-ai-act="improve"]');
+  await ap.waitForSelector('#aiBody .ai-err', { timeout: 8000 });
+  const e429 = await ap.textContent('#aiBody .ai-err');
+  ok(/429/.test(e429) && /AI Studio/.test(e429) && /7 giây/.test(e429), 'Gemini 429 explained: ' + e429);
+  ok((await ap.$$eval('#aiBody .ai-fallback .diff ins', (e) => e.map((x) => x.textContent.trim()))).includes('went'), 'offline engine fix offered as a diff');
+  ok((await ap.inputValue('#text')) === 'She go to school yesterday.', 'fallback not applied by itself');
+  await ap.click('#aiBody [data-ai-fb]');
+  ok((await ap.inputValue('#text')) === 'She went to school yesterday.', 'offline fix applied on click');
+  await ap.fill('#text', 'word '.repeat(450));
+  await ap.$eval('#text', (ta) => ta.dispatchEvent(new Event('select')));
+  ok(await ap.$eval('#aiSend', (e) => e.classList.contains('warn') && /2\.000/.test(e.textContent)), 'over 2,000 characters: asks for a shorter selection');
   await ap.click('#aiSettingsBtn');
   await ap.selectOption('#aiProvider', 'off');
   await ap.click('#aiSave');

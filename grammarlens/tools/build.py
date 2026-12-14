@@ -29,6 +29,7 @@ ENGINE_FILES = [
     "src/core.js",
     "src/en-spell.js",
     "src/en-grammar.js",
+    "src/en-learner.js",
     "src/en-style.js",
     "src/vi.js",
     "src/vi-style.js",

@@ -142,12 +142,14 @@
             <span data-i18n="opt_aiProvider"></span>
             <select id="aiProvider"></select>
           </label>
+          <p class="muted ai-note" id="aiBilling" hidden></p>
           <div id="aiFields" class="ai-fields">
             <label class="stack-label">
               <span><span data-i18n="opt_aiKey"></span> <a id="aiKeyLink" target="_blank" rel="noopener noreferrer" data-i18n="opt_aiGetKey"></a></span>
               <span class="key-row">
                 <input type="password" id="aiKey" autocomplete="off" spellcheck="false" />
                 <button type="button" class="btn ghost" id="aiKeyShow" data-i18n="opt_aiShow"></button>
+                <button type="button" class="btn ghost" id="aiKeyClear" data-i18n="opt_aiKeyClear" hidden></button>
               </span>
               <small class="muted" id="aiKeyHint"></small>
             </label>

@@ -29,6 +29,10 @@ function answer(kind, headers, body) {
   log.push({ kind, headers: h, body });
   const key = h.authorization ? h.authorization.replace(/^Bearer /, '') : h['x-goog-api-key'] || h['x-api-key'] || '';
   if (key === 'bad') return { status: 401, json: { error: { message: 'Incorrect API key provided', type: 'invalid_request_error' } } };
+  // Gemini free tier used up: 429 with Google's RetryInfo.
+  if (key === 'limit') {
+    return { status: 429, json: { error: { code: 429, status: 'RESOURCE_EXHAUSTED', message: 'You exceeded your current quota.', details: [{ '@type': 'type.googleapis.com/google.rpc.RetryInfo', retryDelay: '7s' }] } } };
+  }
   let user = '';
   if (kind === 'openai') user = (body.messages || []).filter((m) => m.role === 'user').map((m) => m.content).join('\n');
   else if (kind === 'gemini') user = ((body.contents || [])[0].parts || []).map((p) => p.text).join('');

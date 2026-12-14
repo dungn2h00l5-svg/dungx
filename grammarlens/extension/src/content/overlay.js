@@ -60,6 +60,7 @@
   .gl-link-btn { all: unset; cursor: pointer; color: #1f6feb; font-size: 12.5px; }
   .gl-link-btn:hover { text-decoration: underline; }
   .gl-link-btn.gl-ai-all { color: #6d28d9; font-weight: 600; }
+  .gl-ai-allrow { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; padding: 8px 14px 0; border-top: 1px solid #eef0f3; }
   .gl-card-ai { width: 420px; max-height: min(70vh, 620px); overflow: auto; overscroll-behavior: contain; }
   .gl-chip { position: fixed; box-sizing: border-box; pointer-events: auto; cursor: pointer; user-select: none; display: flex; align-items: center; gap: 4px;
     padding: 4px 10px 4px 8px; border-radius: 999px; border: 1px solid #ddd3fb; background: #fff; color: #5b21b6;
@@ -326,8 +327,17 @@
       foot.appendChild(b);
     };
     if (h.onAIAll) {
-      link(t('ai_improveAll'), () => h.onAIAll());
-      foot.lastChild.classList.add('gl-ai-all');
+      // Says where the text would go, right next to the button; nothing is sent until it is clicked.
+      const row = el('div', 'gl-ai-allrow');
+      if ((data.text || '').trim().length > 2000) {
+        row.append(el('span', 'gl-ai-dest', t('ai_improveAllLong')));
+      } else {
+        const b = el('button', 'gl-link-btn gl-ai-all', t('ai_improveAll'));
+        b.type = 'button';
+        b.addEventListener('click', () => h.onAIAll());
+        row.append(b, el('span', 'gl-ai-dest', t('ai_improveAllDest', h.aiDest || 'AI')));
+      }
+      panel.appendChild(row);
     }
     link(t('panel_recheck'), () => h.onRecheck());
     link(t('panel_disableSite'), () => h.onDisableSite());

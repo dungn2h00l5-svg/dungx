@@ -105,6 +105,7 @@
   );
   const CLAUSE = set('and but or so because if when while that which as since although though then where whether once unless until after before what who');
   const DO_AUX = set("do does did don't doesn't didn't");
+  const SO_CLAUSE_START = set('i you he she it we they the a an my your his her its our their this that these those there people everyone');
   const MODAL = set("can could will would shall should may might must can't cannot couldn't won't wouldn't shouldn't mustn't mightn't shan't");
   const DETERMINER = set('a an the this that these those my your his her its our their some any no every each another');
   const BE = set("am is are was were be been being i'm you're we're they're he's she's it's");
@@ -179,17 +180,27 @@
   const AN_WORDS = /^(hour|honest|honor|honour|heir|herb(?!al)|unidentified|unindexed|uninterested|unimportant|uninformed|unimaginable|unintended|unimpressed|uninhabited|unintelligent|uninvited)/;
   const A_WORDS = /^(uni(?![nm])|use|usu|uti|ure|uro|eu|ewe|one\b|once|onesie|ufo|ukulele|ukrain|unanim|uranium|urin|utopia|utensil|uterus|unicorn)/;
   const LETTER_VOWEL = set('a e f h i l m n o r s x');
-  const ACRONYM_WORD = { nasa: false, nato: false, covid: false, unesco: false, unicef: false, asean: true, opec: true, aids: true, ascii: true };
-  function vowelSound(tok) {
+  // Capitalised abbreviations said as a word, not letter by letter (true = vowel sound).
+  const ACRONYM_WORD = {
+    nasa: false, nato: false, covid: false, unesco: false, unicef: false, fifa: false, nafta: false, sim: false, pin: false,
+    ram: false, rom: false, lan: false, wan: false, gif: false, jpeg: false, gmat: false, toeic: false, toefl: false, wifi: false,
+    asean: true, opec: true, aids: true, ascii: true, ielts: true, isis: true, iso: true, emi: true,
+  };
+  /**
+   * Does the word start with a vowel sound? An all-capital word of 2–6 letters is read letter
+   * by letter first ("a US company", "a URL", "an MBA", "an HR team"), even when it is also an
+   * ordinary word, unless the whole sentence is written in capitals (shouting).
+   */
+  function vowelSound(tok, shout) {
     const w = tok.lower;
     if (tok.type === 'num') {
       if (/^8/.test(w)) return true;
       if (/^1[18](?:$|[^0-9]|[.,]\d{3})/.test(w)) return true;
       return false;
     }
-    if (w in ACRONYM_WORD) return ACRONYM_WORD[w];
+    if (w in ACRONYM_WORD && E.isUpper(tok.text)) return ACRONYM_WORD[w];
     const raw = tok.text;
-    if (raw.length >= 2 && raw.length <= 6 && E.isUpper(raw) && !(E.enSpell.check(w) === true && E.enSpell.zipf(w) > 3.5)) {
+    if (raw.length >= 2 && raw.length <= 6 && E.isUpper(raw) && !shout) {
       return LETTER_VOWEL.has(w[0]);
     }
     if (raw.length === 1) return LETTER_VOWEL.has(w);
@@ -199,6 +210,8 @@
   }
   RULES.push(function aAn(c) {
     const { T, n, W, push } = c;
+    const words = T.filter((x) => x.type === 'word' && x.text.length > 1);
+    const shout = words.length >= 3 && words.every((x) => E.isUpper(x.text));
     for (let i = 0; i < n - 1; i++) {
       const w = W(i);
       if ((w !== 'a' && w !== 'an') || T[i].type !== 'word') continue;
@@ -207,7 +220,7 @@
       if (nx.type !== 'word' && nx.type !== 'num') continue;
       if (nx.type === 'word' && !/^[a-z]/i.test(nx.text)) continue;
       if (i + 2 < n && T[i + 2].text === '.' && nx.text.length === 1) continue; // "a. b."
-      const v = vowelSound(nx);
+      const v = vowelSound(nx, shout);
       if (w === 'a' && v)
         push(i, i, {
           id: 'EN_A_VS_AN',
@@ -706,7 +719,7 @@
 
   /* ---- learner patterns (common for Vietnamese speakers) ---- */
   RULES.push(function learner(c) {
-    const { T, n, W, isW, push } = c;
+    const { T, n, W, isW, push, has } = c;
     const lx = lex();
     for (let i = 0; i < n; i++) {
       const w = W(i);
@@ -826,20 +839,28 @@
     const lead = W(first);
     const pair = lead === 'although' || lead === 'though' ? 'but' : lead === 'because' ? 'so' : lead === 'even' && W(first + 1) === 'though' ? 'but' : null;
     if (pair) {
-      for (let i = first + 2; i < n - 1; i++) {
-        if (W(i) === ',' && W(i + 1) === pair) {
-          push(i, i + 1, {
-            id: pair === 'but' ? 'EN_ALTHOUGH_BUT' : 'EN_BECAUSE_SO',
-            type: 'grammar',
-            short: t(`Bỏ “${pair}”`, `Remove “${pair}”`),
-            message: t(
-              `Trong tiếng Anh không dùng “${lead}” và “${pair}” trong cùng một câu. Bỏ “${pair}”.`,
-              `English does not use “${lead}” and “${pair}” together in one sentence. Remove “${pair}”.`
-            ),
-            replacements: [','],
-          });
-          break;
-        }
+      // Only the clause right after "although/because …" matters: look at the first comma
+      // (or a "but/so" before any comma). A later ", but" starts a new clause and is fine:
+      // "Although it rained, we went out, but we got wet."
+      const msg = {
+        id: pair === 'but' ? 'EN_ALTHOUGH_BUT' : 'EN_BECAUSE_SO',
+        type: 'grammar',
+        short: t(`Bỏ “${pair}”`, `Remove “${pair}”`),
+        message: t(
+          `Trong tiếng Anh không dùng “${lead}” và “${pair}” trong cùng một câu. Bỏ “${pair}”.`,
+          `English does not use “${lead}” and “${pair}” together in one sentence. Remove “${pair}”.`
+        ),
+      };
+      let j = first + 2;
+      while (j < n - 1 && W(j) !== ',' && W(j) !== pair && T[j].text !== ';') j++;
+      if (W(j) === ',' && W(j + 1) === pair && isW(j + 2)) {
+        push(j, j + 1, Object.assign(msg, { replacements: [','] }));
+      } else if (W(j) === pair && j >= first + 3 && isW(j - 1) && isW(j + 1)) {
+        // no comma: "Although the price is high but customers still buy it."
+        const nx = W(j + 1);
+        const okBut = pair === 'but' && nx !== 'also' && !has('not', j);
+        const okSo = pair === 'so' && SO_CLAUSE_START.has(nx);
+        if (okBut || okSo) push(j - 1, j, Object.assign(msg, { replacements: [T[j - 1].text + ','] }));
       }
     }
   });
@@ -1015,6 +1036,9 @@
     return out;
   };
   G.lex = lex;
+  // shared with en-learner.js (rules for common mistakes of Vietnamese learners)
+  G.RULES = RULES;
+  G.internals = { set, hasTag, baseOf, thirdPerson, countableSg: (w) => countableSg(w), SUBJ3, SUBJ_NON3, ADV_SKIP, AUX, CLAUSE, MODAL, DETERMINER, BE, HAVE, NOT_VERB, MUST_VERB, SAME_PAST, UNCOUNT_SG, SUBJUNCTIVE, FUNC_FOLLOW };
   G.vowelSound = vowelSound;
   G.ctxOf = ctxOf;
   G.tags = tags;

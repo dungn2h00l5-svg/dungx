@@ -340,30 +340,50 @@
     }
   }
 
-  /**
-   * msg: { action, text, word?, sentence? } → { ok, result } | { ok: false, code, error }
-   * Only this request's text is sent, to the provider the user chose, with their own key.
-   */
-  async function ai(msg, s) {
-    const AI = root.GLAI;
-    const uiLang = GL.i18n.lang === 'en' ? 'en' : 'vi';
+  /** Offline fallback when the AI fails: the built-in engine's fixes applied to the same text. */
+  function offlineFix(text, s) {
     try {
-      if (!AI) throw Object.assign(new Error('AI module missing'), { code: 'http' });
-      const text = String(msg.text || '');
-      const req = { action: msg.action, text, uiLang, word: msg.word, sentence: msg.sentence };
-      if (msg.action === 'improve') req.hints = engineHints(text, s);
-      const result = await AI.run(GL.settings.aiConfig(s), req);
-      return { ok: true, result };
+      const res = runEngine(text, s, s.language);
+      return root.GLAI.applyMatches(text, res.matches);
     } catch (e) {
-      return { ok: false, code: e.code || 'http', error: AI ? AI.message(e, uiLang) : String(e.message || e) };
+      return null;
     }
   }
 
-  async function aiTest(s) {
+  /**
+   * msg: { action, text, word?, sentence? } → { ok, result } | { ok: false, code, error, fallback? }
+   * keys: the "aiKeys" object (read by the service worker only).
+   * Only this request's text is sent, to the provider the user chose, with their own key.
+   */
+  async function ai(msg, s, keys) {
+    const AI = root.GLAI;
+    const uiLang = GL.i18n.lang === 'en' ? 'en' : 'vi';
+    const text = String(msg.text || '');
+    try {
+      if (!AI) throw Object.assign(new Error('AI module missing'), { code: 'http' });
+      const cfg = GL.settings.aiConfig(s, keys);
+      if (!GL.settings.aiReady(s) || !AI.configured(cfg)) throw Object.assign(new Error('off'), { code: cfg.provider === 'off' ? 'off' : 'nokey' });
+      const req = { action: msg.action, text, uiLang, word: msg.word, sentence: msg.sentence };
+      if (msg.action === 'improve') req.hints = engineHints(text, s);
+      const result = await AI.run(cfg, req);
+      return { ok: true, result };
+    } catch (e) {
+      const out = { ok: false, code: e.code || 'http', error: AI ? AI.message(e, uiLang) : String(e.message || e) };
+      // Fall back to the offline engine (not for translation or synonyms, which it cannot do).
+      if (AI && msg.action !== 'translate' && msg.action !== 'synonyms' && text.trim()) {
+        out.fallback = offlineFix(text.length > 20000 ? text.slice(0, 20000) : text, s) || { value: null, count: 0 };
+      }
+      return out;
+    }
+  }
+
+  async function aiTest(s, keys) {
     const AI = root.GLAI;
     const uiLang = GL.i18n.lang === 'en' ? 'en' : 'vi';
     try {
-      return await AI.test(GL.settings.aiConfig(s));
+      const cfg = GL.settings.aiConfig(s, keys);
+      if (!AI.configured(cfg)) throw Object.assign(new Error('no key'), { code: 'nokey' });
+      return await AI.test(cfg);
     } catch (e) {
       return { ok: false, code: e.code || 'http', error: AI.message(e, uiLang) };
     }

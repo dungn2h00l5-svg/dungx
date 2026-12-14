@@ -391,6 +391,12 @@ button.small { font-size: 12.5px; padding: 4px 10px; }
 .ai-foot { display: flex; gap: 8px; margin-top: 8px; }
 .ai-link { display: inline-block; margin-top: 10px; border: 0; background: transparent; padding: 0; color: #6d28d9; font-weight: 600; font-size: 13px; }
 .ai-link:hover { text-decoration: underline; color: #5b21b6; }
+.ai-linkrow { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 8px; }
+.ai-dest { font-size: 11.5px; color: var(--muted); }
+.ai-send { font-size: 12.5px; color: #4b5563; margin: 0 0 6px; }
+.ai-send.warn { color: #b42318; }
+.ai-fallback { background: #f6fbf7; border-color: #cfe9d6; }
+.ai-billing { margin: -4px 0 8px; }
 .syn-ai .ai-err { font-size: 12.5px; }
 .rep.alt.ai { background: #f3efff; color: #5b21b6; }
 .rep.alt.ai:hover { background: #6d28d9; color: #fff; }

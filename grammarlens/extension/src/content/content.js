@@ -366,6 +366,7 @@
       if (GL.settings.aiReady(settings)) {
         const name = GL.settings.AI_SHORT[settings.ai.provider] || 'AI';
         h.aiName = name;
+        h.aiDest = GL.settings.aiDest(settings);
         h.onAISentence = (m) => {
           const anchor = this.rectOf(m) || this.layer.badge.getBoundingClientRect();
           const sen = this.sentenceAround(m.offset, m.offset + m.length);
@@ -436,6 +437,7 @@
         provider: s.provider,
         providerName: GL.settings.AI_SHORT[s.provider] || 'AI',
         company: GL.settings.AI_COMPANY[s.provider] || '',
+        dest: GL.settings.aiDest(settings),
       };
       UI.hideCard(); // closes any open card first (its close handler clears this.mark)
       UI.hidePanel();
@@ -478,6 +480,7 @@
         st.phase = 'error';
         st.code = res ? res.code : 'network';
         st.error = res ? res.error : t('ai_error');
+        st.fallback = (res && res.fallback) || null; // offline engine's fixes for the same text
       }
       UI.updateAI(this, st);
     }
@@ -526,7 +529,7 @@
       }
       if (!rect) return;
       const name = GL.settings.AI_SHORT[settings.ai.provider] || 'AI';
-      UI.showChip(this, rect, t('ai_chip', name), t('ai_chipTitle', name), (rc) => {
+      UI.showChip(this, rect, t('ai_chip', name), t('ai_chipTitle2', GL.settings.aiDest(settings)), (rc) => {
         this.readText();
         if (this.text.substr(target.offset, target.length) !== target.text) return;
         this.openAI(target, 'selection', rc);
@@ -925,7 +928,7 @@
   }
 
   const RECHECK_KEYS = ['language', 'motherTongue', 'picky', 'tone', 'uiLanguage', 'server', 'customServerUrl', 'premiumUsername', 'premiumApiKey', 'variants'];
-  const GLAI_MAX = 6000;
+  const GLAI_MAX = 2000; // the most text sent to the AI at once (also enforced by GLAI)
   let stopSettings = null;
 
   async function init() {

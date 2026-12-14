@@ -116,10 +116,24 @@
     return null;
   }
 
+  /**
+   * Is `a` a clear typo of the well-known name `b`? Two letters swapped (Jonh → John,
+   * Amercia → America) or one letter missing/extra in a common name (Gogle → Google).
+   * A different letter (Tata → Tate) is usually just another name, so it is not flagged.
+   */
+  function nameTypo(a, b) {
+    const S = E.enSpell;
+    if (a.length === b.length) return a !== b && [...a].sort().join('') === [...b].sort().join('') && S.distance(a, b, 1) <= 1;
+    return Math.abs(a.length - b.length) === 1 && Math.min(a.length, b.length) >= 4 && S.distance(a, b, 1) <= 1 && S.zipf(b) >= 3.5;
+  }
+
   /* ---------------- English spelling over one sentence ---------------- */
   function englishSpelling(sent, dict, out) {
     const S = E.enSpell;
-    for (const tk of sent.tokens) {
+    const toks = sent.tokens;
+    const capWord = (x) => !!x && x.type === 'word' && /^\p{Lu}/u.test(x.text);
+    for (let ti = 0; ti < toks.length; ti++) {
+      const tk = toks[ti];
       if (tk.type !== 'word' || tk.skipSpell) continue;
       const raw = tk.text;
       const lw = tk.lower;
@@ -148,10 +162,14 @@
       if (cap && viName) continue; // Vietnamese names: Linh, Tuan, Hoang…
       let sug = S.suggest(raw, 5);
       if (tk.sentenceStart && !sent.looseStart) sug = sug.map((x) => E.capitalize(x));
-      if (cap && !tk.sentenceStart) {
-        // probably a name; only flag a near-certain typo (Jonh -> John)
-        const top = sug[0];
-        if (!top || S.COMMON[lw] === undefined && S.distance(lw, top.toLowerCase(), 1) > 1) continue;
+      // A capitalised word that is not in the dictionary is probably a name (“Tata Starbucks
+      // opened…”, “… at Vinamilk”): suggest only other names (Jonh -> John), never a common
+      // word (Tata -> Data). At the start of a sentence this applies when the next word is
+      // capitalised too (a multi-word name).
+      const nameLike = cap && (!tk.sentenceStart || capWord(toks[ti + 1]) || capWord(toks[ti - 1]));
+      if (nameLike && S.COMMON[lw] === undefined) {
+        sug = sug.filter((x) => S.isProper(x) && nameTypo(lw, x.toLowerCase()));
+        if (!sug.length) continue;
       }
       out.push(
         E.match({

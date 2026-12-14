@@ -130,6 +130,9 @@
   const DET = set('a an the this these those my your his her its our their some any no every each another such much more most less few several many all both either neither one');
   const VCTX = set("to will would can could should shall may might must do does did don't doesn't didn't won't can't cannot not never i we you they he she who please let let's");
 
+  const INTRANS_NEXT = set('by to from in at over during since for after before last this again until throughout among');
+  const INTRANS_FIRST = ['rise', 'fall', 'grow', 'drop', 'decline', 'climb', 'go up', 'go down'];
+  const TRANS_ONLY = set('raise boost reduce lower cut enhance strengthen upgrade refine minimize heighten elevate lift amplify augment');
   /** Which part of speech does the context suggest? */
   const OBJ = set('a an the my your his her its our their this that these those some any me him us them it');
   function guessPos(prev, w, next, prev2) {
@@ -169,10 +172,16 @@
     const exactWn = new Set(wg.filter((x) => x.exact).map((x) => x.pos));
     wg = wg.filter((x) => !corePos.has(x.pos) && (x.exact || !exactWn.has(x.pos))).slice(0, cg.length ? 2 : 3);
     const groups = [];
+    // “Revenue increased sharply”: no object after the verb, so verbs that need one
+    // (raise, boost, reduce…) go last and rise / grow / fall come first.
+    const next = nextTok ? nextTok.lower : '';
+    const noObject = !next || INTRANS_NEXT.has(next) || (/ly$/.test(next) && !(E.enGrammar && E.enGrammar.lex().nouns.has(next)));
+    const rank = (s) => (INTRANS_FIRST.includes(s) ? INTRANS_FIRST.indexOf(s) / 10 : TRANS_ONLY.has(s) ? 2 : 1);
     for (const g of cg.concat(wg)) {
       const f = g.exact ? { pos: g.pos } : Object.assign({}, g.form, { pos: g.pos });
       const items = [];
-      for (const s of g.items) {
+      const list = g.pos === 'v' && noObject ? g.items.slice().sort((a, b) => rank(a) - rank(b)) : g.items;
+      for (const s of list) {
         const v = inflect(s, f);
         if (!v || v === w || items.includes(v)) continue;
         items.push(v);

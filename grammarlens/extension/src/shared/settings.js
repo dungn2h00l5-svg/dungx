@@ -15,9 +15,10 @@
     picky: false, // more style suggestions (engine + LanguageTool "picky" level)
     tone: 'default', // 'default' | 'formal' – formal also flags contractions and informal words
     synonyms: true, // double-click a word to see synonyms
-    // Optional AI assistant (off by default). Keys stay in this browser and are sent only to the
-    // chosen provider, only when the user clicks an AI action.
-    ai: { provider: 'off', keys: {}, models: {}, baseUrls: {} },
+    // Optional AI assistant (off by default). Only non-secret choices live here. The API keys
+    // are kept apart in chrome.storage.local "aiKeys", which only the service worker reads
+    // (content scripts and web pages never see them); hasKey just says which ones exist.
+    ai: { provider: 'off', models: {}, baseUrls: {}, hasKey: {} },
     uiLanguage: 'vi', // 'vi' | 'en' | 'auto'
     language: 'auto', // text language: 'auto', 'vi' or a LanguageTool code such as 'en-US'
     motherTongue: '', // helps LanguageTool find "false friends"
@@ -38,6 +39,7 @@
   function merge(stored) {
     const out = Object.assign(clone(DEFAULTS), stored || {});
     out.ai = Object.assign(clone(DEFAULTS.ai), (stored && stored.ai) || {});
+    delete out.ai.keys; // 2.2 kept keys here; the service worker moves them to "aiKeys".
     // Version 1 used the public LanguageTool API by default. Version 2 ships its own
     // engine, so users who never changed that default move to the built-in engine.
     if (stored && !(stored.schema >= 2)) {
@@ -47,21 +49,39 @@
     return out;
   }
 
-  /** Settings → config for GLAI.run ({ provider, apiKey, model, baseUrl }). */
-  function aiConfig(s) {
+  /**
+   * Settings → config for GLAI.run ({ provider, apiKey, model, baseUrl }).
+   * keys is the "aiKeys" object, which only the service worker (or the standalone app) passes.
+   */
+  function aiConfig(s, keys) {
     const ai = (s && s.ai) || {};
     const p = ai.provider || 'off';
-    return { provider: p, apiKey: (ai.keys || {})[p] || '', model: (ai.models || {})[p] || '', baseUrl: (ai.baseUrls || {})[p] || '' };
+    return { provider: p, apiKey: ((keys || {})[p] || '').trim(), model: (ai.models || {})[p] || '', baseUrl: (ai.baseUrls || {})[p] || '' };
   }
 
   /** True when an AI provider is chosen and has a key (a local OpenAI-compatible server needs none). */
   function aiReady(s) {
-    const c = aiConfig(s);
-    return c.provider !== 'off' && (c.provider === 'custom' || !!c.apiKey.trim());
+    const ai = (s && s.ai) || {};
+    const p = ai.provider || 'off';
+    return !!AI_SHORT[p] && (p === 'custom' || !!(ai.hasKey || {})[p]);
   }
 
   const AI_SHORT = { openai: 'ChatGPT', gemini: 'Gemini', anthropic: 'Claude', custom: 'AI' };
   const AI_COMPANY = { openai: 'OpenAI', gemini: 'Google', anthropic: 'Anthropic', custom: '' };
+  const AI_DEST = { openai: 'OpenAI (ChatGPT)', gemini: 'Google Gemini', anthropic: 'Anthropic (Claude)' };
+  const AI_DEFAULT = 'gemini'; // has a free tier; picked when the assistant is turned on
+
+  /** Where AI text goes, shown next to every AI button: "Google Gemini" or the custom server's host. */
+  function aiDest(s) {
+    const ai = (s && s.ai) || {};
+    const p = ai.provider || 'off';
+    if (AI_DEST[p]) return AI_DEST[p];
+    try {
+      return new URL((ai.baseUrls || {})[p] || 'http://localhost:11434/v1').host;
+    } catch (e) {
+      return 'AI';
+    }
+  }
 
   async function get() {
     const data = await chrome.storage.local.get('settings');
@@ -108,5 +128,5 @@
     return (settings.disabledSites || []).some((s) => h === s || h.endsWith('.' + s));
   }
 
-  GL.settings = { DEFAULTS, get, set, update, onChange, siteKey, isSiteDisabled, aiConfig, aiReady, AI_SHORT, AI_COMPANY };
+  GL.settings = { DEFAULTS, get, set, update, onChange, siteKey, isSiteDisabled, aiConfig, aiReady, aiDest, AI_SHORT, AI_COMPANY, AI_DEFAULT };
 })(globalThis);

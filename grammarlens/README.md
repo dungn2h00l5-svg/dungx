@@ -7,11 +7,37 @@ Có 2 cách dùng:
 1. **Ứng dụng độc lập** (`app/`) – mở file `GrammarLens.html` bằng trình duyệt là dùng được, giống một trang soạn thảo: dán/gõ văn bản → lỗi được gạch chân → bấm để sửa.
 2. **Tiện ích trình duyệt** (`extension/`) – gạch chân lỗi ngay khi bạn gõ trong mọi ô văn bản trên web (Gmail, Facebook, Google Forms, Canvas, LinkedIn…).
 
-LanguageTool giờ chỉ là **tuỳ chọn** trong tiện ích (cho hơn 30 ngôn ngữ khác); mặc định không dùng. Từ bản 2.2 có thêm **Trợ lý AI tuỳ chọn** (ChatGPT, Gemini, Claude – dùng khoá API của bạn), cũng tắt sẵn.
+LanguageTool giờ chỉ là **tuỳ chọn** trong tiện ích (cho hơn 30 ngôn ngữ khác); mặc định không dùng. Từ bản 2.2 có thêm **Trợ lý AI tuỳ chọn** (ChatGPT, Gemini, Claude – dùng khoá API của bạn), cũng tắt sẵn. Bản 2.3 tập trung vào **tiếng Anh**: bắt thêm lỗi hay gặp của người học, ít báo nhầm hơn và trợ lý AI an toàn hơn.
 
 ![Ứng dụng GrammarLens](docs/screenshots/07-app.png)
 
-## Mới trong bản 2.2: Trợ lý AI (ChatGPT, Gemini, Claude) – tuỳ chọn
+## Mới trong bản 2.3: tiếng Anh – bắt lỗi người học, ít báo nhầm hơn, trợ lý AI an toàn hơn
+
+Bản này chỉ cải thiện **tiếng Anh**; phần tiếng Việt giữ nguyên như bản 2.2.
+
+**Bắt thêm lỗi hay gặp của người học** (tệp mới `engine/src/en-learner.js`):
+
+| Nhóm lỗi | Ví dụ bị gạch chân → gợi ý |
+|---|---|
+| Chủ ngữ – động từ khi có cụm chen giữa | *The list of items **are*** → *is*; *One of the students **have*** → *has* |
+| Thì quá khứ | *Yesterday I **go** to school* → *went*; *born **on** 2004* → *in* |
+| “be” + động từ nguyên mẫu, bị động sai | *She **is work** at a bank*; *The accident **was happened*** |
+| Liên từ + mệnh đề | ***Because of** the price rose* → *Because*; ***Although** … **but*** |
+| Mẫu động từ | *enjoy **to read***, *help **saving***, *suggested **me to***, *explained **me***, *facing **with***, *invested **on*** |
+| Lỗi nhỏ hay gặp | *I **have** 21 years old*, *I **very** appreciate*, ***on** next Monday*, ***Its** important*, ***Who's** book*, *will **effect***, ***Peoples***, ***Mostly** of*, ***datas***, *I feel very **boring*** → *bored* |
+| Thiếu mạo từ, nối câu bằng dấu phẩy, song song | *I bought **laptop** yesterday*; *It was late**,** we went home* → *; we* / *, so we*; *reading, writing and **to speak*** |
+
+Những câu **đúng** vẫn để yên: giả định cách (*I suggest that he **be***), đảo ngữ (*Had I known…*, *Rarely do…*), *they* số ít, *The data **show***, *Ten thousand dollars **is***. Bộ kiểm thử có thêm 355 câu tiếng Anh đúng để bảo đảm không báo nhầm.
+
+**Ít báo nhầm, gợi ý không làm hỏng câu:** *a **US** company*, *a **URL*** (chữ viết tắt đọc theo chữ cái) không còn bị đòi “an”; *made a decision **that**…* không bị đổi thành *decided*; *by hand / by email / by accident* không bị coi là câu bị động; tên riêng viết hoa giữa câu chỉ được gợi ý tên riêng khác (*Jonh* → *John*). Từ đồng nghĩa hiểu ngữ cảnh hơn: *Please **book** a room* → *reserve*; *Revenue **increased** sharply* (không có tân ngữ) → *rose, grew*.
+
+**Văn phong trang trọng (học thuật):** khi chọn văn phong “Trang trọng”, có thêm gợi ý nâng từ: *get information* → *obtain*, *show that* → *demonstrate*, *look at* → *examine*, *very important* → *crucial*, *big* → *significant*.
+
+**Trợ lý AI an toàn hơn:** vẫn tắt sẵn và chỉ chạy khi bạn bấm nút; trước khi gửi luôn ghi rõ văn bản sẽ đi tới dịch vụ nào. Gemini là lựa chọn mặc định. Mỗi lần gửi tối đa 2.000 ký tự; chờ quá 45 giây thì dừng. Khi AI lỗi, hết hạn mức (lỗi 429) hoặc mất mạng, GrammarLens tự hiện **bản sửa ngoại tuyến** thay thế. Thay đổi luôn hiện dạng “gạch đỏ – chữ xanh” và **không bao giờ tự áp dụng**. Khoá API chỉ được đọc trong phần nền của tiện ích (service worker), ô nhập khoá chỉ cho ghi, không hiện lại khoá. Ô có `data-grammarlens="off"` và trang bạn đã tắt tiện ích không bao giờ bị gửi lên AI.
+
+![Bắt lỗi người học tiếng Anh](docs/screenshots/17-learner-errors.png)
+
+## Bản 2.2: Trợ lý AI (ChatGPT, Gemini, Claude) – tuỳ chọn
 
 Bộ máy ngoại tuyến vẫn là mặc định. Nếu muốn câu văn **được viết lại thật sự** (không chỉ ghép các gợi ý), bạn có thể bật thêm một trợ lý AI bằng **khoá API của chính bạn**. Khoá API là một “mật khẩu” dài do nhà cung cấp AI cấp để chương trình được gọi dịch vụ của họ; họ tính tiền theo lượng chữ gửi đi.
 
@@ -88,7 +114,7 @@ Tốc độ: nạp từ điển ~0,15 giây một lần; kiểm tra 35.000 ký t
 
 ## 1. Ứng dụng độc lập
 
-**Cách mở:** tải `dist/grammarlens-app-2.2.0.zip` → giải nén → bấm đúp `GrammarLens/GrammarLens.html` (Chrome, Edge, Cốc Cốc, Firefox, Safari đều được). Không cần cài đặt, không cần mạng.
+**Cách mở:** tải `dist/grammarlens-app-2.3.0.zip` → giải nén → bấm đúp `GrammarLens/GrammarLens.html` (Chrome, Edge, Cốc Cốc, Firefox, Safari đều được). Không cần cài đặt, không cần mạng.
 
 - Gạch chân màu: đỏ = chính tả, cam = ngữ pháp, xanh = văn phong. Bấm vào chữ bị gạch → thẻ gợi ý; hoặc bấm nút gợi ý trong danh sách bên phải.
 - Sửa xong vẫn **Ctrl+Z** để hoàn tác. Nút “Áp dụng mọi gợi ý đầu tiên” sửa tất cả một lần.
@@ -121,7 +147,7 @@ Người đang dùng bản 1.0 với “máy chủ miễn phí” sẽ được 
 ### Cài đặt (khoảng 1 phút)
 
 **Chrome, Edge, Cốc Cốc, Brave, Opera**
-1. Tải `dist/grammarlens-chrome-2.2.0.zip` rồi **giải nén** ra một thư mục (ví dụ `Documents/GrammarLens`). Đừng xoá thư mục này sau khi cài.
+1. Tải `dist/grammarlens-chrome-2.3.0.zip` rồi **giải nén** ra một thư mục (ví dụ `Documents/GrammarLens`). Đừng xoá thư mục này sau khi cài.
 2. Mở `chrome://extensions` (Edge: `edge://extensions`, Cốc Cốc: `coccoc://extensions`).
 3. Bật **Chế độ dành cho nhà phát triển** (Developer mode) – công tắc góc phải trên.
 4. Bấm **Tải tiện ích đã giải nén** (Load unpacked) → chọn thư mục vừa giải nén (có file `manifest.json`).
@@ -131,7 +157,7 @@ Người đang dùng bản 1.0 với “máy chủ miễn phí” sẽ được 
 
 **Firefox (115 trở lên)**
 1. Mở `about:debugging#/runtime/this-firefox` → **Tải tiện ích bổ sung tạm thời** (Load Temporary Add-on…).
-2. Chọn `dist/grammarlens-firefox-2.2.0.zip`.
+2. Chọn `dist/grammarlens-firefox-2.3.0.zip`.
 3. Nếu chưa thấy gạch chân: `about:addons` → GrammarLens → tab **Quyền** → bật “Truy cập dữ liệu cho mọi trang web”.
 
 Không muốn GrammarLens chạy ở một ô cụ thể (khi bạn tự làm web): thêm thuộc tính `data-grammarlens="off"` vào ô đó.
@@ -145,7 +171,7 @@ Không muốn GrammarLens chạy ở một ô cụ thể (khi bạn tự làm we
 ## Giới hạn hiện tại
 - Bộ máy tích hợp chỉ có **tiếng Việt và tiếng Anh**. Ngữ pháp tiếng Việt (cấu trúc câu) chưa kiểm tra; tiếng Việt chủ yếu là chính tả, dấu và từ hay nhầm.
 - Bộ máy dựa trên quy tắc, nên không “hiểu nghĩa” như AI: lỗi cần hiểu ngữ cảnh rộng (ví dụ chia thì theo cả đoạn văn) có thể bị bỏ sót. “Viết lại câu” chỉ ghép các gợi ý đã có; muốn diễn đạt lại theo ý mới thì bật **Trợ lý AI**.
-- Trợ lý AI: cần mạng và khoá API (có thể mất phí); tối đa 6.000 ký tự mỗi lần; AI đôi khi sửa sai hoặc đổi ý – hãy đọc phần “gạch đỏ – chữ xanh” trước khi bấm Thay thế. Tên model của nhà cung cấp thay đổi theo thời gian; nếu báo “không tìm thấy model”, nhập tên model mới trong Cài đặt. Ollama chạy trên máy cần cho phép trang gọi tới (biến môi trường `OLLAMA_ORIGINS`).
+- Trợ lý AI: cần mạng và khoá API (có thể mất phí); tối đa 2.000 ký tự mỗi lần; AI đôi khi sửa sai hoặc đổi ý – hãy đọc phần “gạch đỏ – chữ xanh” trước khi bấm Thay thế. Tên model của nhà cung cấp thay đổi theo thời gian; nếu báo “không tìm thấy model”, nhập tên model mới trong Cài đặt. Ollama chạy trên máy cần cho phép trang gọi tới (biến môi trường `OLLAMA_ORIGINS`).
 - Từ đồng nghĩa: không phải từ nào cũng thay được trong mọi câu – hãy đọc lại câu sau khi thay. Tiếng Anh có ~600 mục chọn lọc + ~9.600 từ từ WordNet; tiếng Việt ~350 nhóm từ chọn lọc. Popup “Kiểm tra nhanh” chưa có nhấp đúp xem từ đồng nghĩa.
 - Tiện ích không chạy trong Google Docs/Slides/Sheets (vẽ chữ bằng canvas) và ô một dòng (`<input>`); không chạy trên trang `chrome://…`.
 - Đã kiểm thử tự động trên Chromium; Firefox chưa thử thực tế.
@@ -161,13 +187,14 @@ grammarlens/
 │   ├── src/core.js         tách từ, tách câu, tiện ích chung
 │   ├── src/en-spell.js     chính tả tiếng Anh + gợi ý sửa
 │   ├── src/en-grammar.js   quy tắc ngữ pháp tiếng Anh
+│   ├── src/en-learner.js   lỗi hay gặp của người học tiếng Anh (chủ ngữ – động từ, thì, mẫu động từ, mạo từ…)
 │   ├── src/en-style.js     câu tự nhiên: dài dòng, kết hợp từ, văn phong trang trọng, bị động, lặp từ
 │   ├── src/vi.js           chính tả tiếng Việt (âm tiết, dấu, Telex, từ hay nhầm)
 │   ├── src/vi-style.js     tiếng Việt: viết tắt, thừa từ, thiếu chủ ngữ, “được … bởi”
 │   ├── src/common.js       khoảng trắng, dấu câu, viết hoa
 │   ├── src/synonyms.js     tra từ đồng nghĩa theo ngữ cảnh (GLEngine.synonyms)
 │   ├── src/engine.js       nhận diện ngôn ngữ + ghép kết quả (GLEngine.check, GLEngine.stats)
-│   └── test/run.cjs        159 bài kiểm thử
+│   └── test/run.cjs        293 bài kiểm thử (+ test/clean-en.txt: 355 câu đúng)
 ├── ai/ai.js                ← trợ lý AI tuỳ chọn (OpenAI, Gemini, Claude, máy chủ tương thích OpenAI) · ai/test.cjs
 ├── app/                    ← ứng dụng độc lập (index.html, app.css, app.js)
 ├── extension/              ← tiện ích (Manifest V3); src/engine/ và src/ai/ là bản sao của engine/ và ai/
@@ -184,7 +211,7 @@ Cách dùng bộ máy trong mã khác (trình duyệt, Web Worker hay Node.js):
 
 ```js
 // nạp lần lượt: data/en.js, data/vi.js, data/thes-core.js, data/thes-en.js,
-// src/core.js, en-spell.js, en-grammar.js, en-style.js, vi.js, vi-style.js, common.js, synonyms.js, engine.js
+// src/core.js, en-spell.js, en-grammar.js, en-learner.js, en-style.js, vi.js, vi-style.js, common.js, synonyms.js, engine.js
 const result = GLEngine.check('She go to school. Tôi cần sử lý việc này.', { language: 'auto', uiLang: 'vi', tone: 'default' });
 // result.matches: [{ offset, length, message, replacements: [{ value }], rule: { id, issueType }, rewrite? }, …]
 // result.rewrites: [{ offset, length, original, value }]   – câu viết lại hoàn chỉnh
@@ -196,8 +223,8 @@ GLEngine.stats(text, { uiLang: 'vi' }); // → { words, sentences, avgSentence, 
 ## Dành cho người phát triển
 
 ```bash
-node engine/test/run.cjs          # 159 bài kiểm thử bộ máy
-node ai/test.cjs                  # 38 bài kiểm thử trợ lý AI (giả lập, không cần khoá)
+node engine/test/run.cjs          # 293 bài kiểm thử bộ máy
+node ai/test.cjs                  # 51 bài kiểm thử trợ lý AI (giả lập, không cần khoá)
 node tools/test/app.cjs           # kiểm thử ứng dụng độc lập (Playwright + Chromium)
 node tools/test/e2e.cjs           # kiểm thử tiện ích, không cần Internet
 python3 tools/build.py            # đồng bộ engine vào tiện ích + tạo dist/*.zip

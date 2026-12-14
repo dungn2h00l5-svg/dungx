@@ -144,10 +144,12 @@
       box.append(sec);
     }
     if (!opts.compact && handlers.onAISentence) {
+      const row = el('div', 'gl-ai-linkrow');
       const ai = el('button', 'gl-ai-link', t('ai_rewriteSentence'));
       ai.type = 'button';
       ai.addEventListener('click', () => handlers.onAISentence(m));
-      box.append(ai);
+      row.append(ai, el('span', 'gl-ai-dest', t('ai_destSentence', handlers.aiDest || 'AI')));
+      box.append(row);
     }
 
     const actions = el('div', 'gl-actions');
@@ -222,11 +224,13 @@
 
   /** "More from AI" in the synonym card: asks the AI for words that fit this sentence. */
   function aiSynonymsButton(res, handlers) {
-    const wrap = el('div', 'gl-syn-ai');
+    const wrap = el('div', 'gl-syn-ai gl-ai-linkrow');
     const b = el('button', 'gl-ai-link', t('ai_moreSynonyms'));
+    const dest = el('span', 'gl-ai-dest', t('ai_destSentence', handlers.aiDest || 'AI'));
     b.type = 'button';
     b.addEventListener('click', async () => {
       b.disabled = true;
+      dest.remove();
       b.textContent = t('ai_loading', handlers.aiName || 'AI');
       let out = null;
       try {
@@ -253,7 +257,7 @@
       group.append(sugs);
       wrap.replaceWith(group);
     });
-    wrap.append(b);
+    wrap.append(b, dest);
     return wrap;
   }
 
@@ -299,6 +303,7 @@
     }
 
     if (st.phase === 'menu') {
+      box.append(el('div', 'gl-ai-send', t('ai_sendNote', text.length.toLocaleString(), st.dest || st.providerName || 'AI')));
       const grid = el('div', 'gl-ai-acts');
       for (const a of AI_ACTIONS) grid.append(btn(t('ai_act_' + a), 'gl-ai-act', () => handlers.onAction(a)));
       box.append(grid);
@@ -347,13 +352,27 @@
       box.append(foot);
     } else {
       box.append(el('div', 'gl-ai-err', st.error || t('ai_error')));
+      // The offline engine takes over: its fixes for the same text, to review like an AI answer.
+      if (st.fallback) {
+        const fb = el('div', 'gl-ai-var gl-ai-fallback');
+        fb.append(el('div', 'gl-rw-label', t('ai_fallback')));
+        if (st.fallback.value && st.fallback.value !== text) {
+          const body = el('div', 'gl-diff');
+          body.append(diffNodes(text, st.fallback.value));
+          fb.append(body);
+          const row = el('div', 'gl-ai-row');
+          row.append(btn(t('ai_apply'), 'gl-rw-use gl-ai-apply gl-ai-fb-apply', () => handlers.onApply(st.target, st.fallback.value)));
+          fb.append(row);
+        } else fb.append(el('div', 'gl-ai-same', t('ai_fallbackNone')));
+        box.append(fb);
+      }
       const foot = el('div', 'gl-actions');
       if (st.action) foot.append(btn(t('ai_retry'), 'gl-act', () => handlers.onAction(st.action)));
       foot.append(btn(t('ai_back'), 'gl-act', () => handlers.onBack()));
       if (handlers.onSettings) foot.append(btn(t('ai_openSettings'), 'gl-act', () => handlers.onSettings()));
       box.append(foot);
     }
-    box.append(el('div', 'gl-rule', st.company ? t('ai_privacy', st.company) : t('ai_privacyCustom')));
+    box.append(el('div', 'gl-rule', t('ai_privacy', st.dest || st.company || 'AI')));
     return box;
   }
 
@@ -400,6 +419,10 @@
   .gl-ai-notes ul { margin: 2px 0 0; padding-left: 18px; }
   .gl-ai-err { margin: 8px 0 4px; padding: 6px 8px; border-radius: 8px; background: #fff1f0; color: #b42318; font-size: 13px; }
   .gl-ai-link { all: unset; cursor: pointer; display: inline-block; margin-top: 8px; color: #6d28d9; font-weight: 600; font-size: 13px; }
+  .gl-ai-linkrow { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 8px; }
+  .gl-ai-dest { font-size: 11.5px; color: #6b7280; }
+  .gl-ai-send { font-size: 12px; color: #4b5563; margin: 6px 0 0; }
+  .gl-ai-fallback { background: #f6fbf7; border-color: #cfe9d6; }
   .gl-ai-link:hover { text-decoration: underline; }
   .gl-ai-link[disabled] { cursor: default; color: #6b7280; text-decoration: none; }
   .gl-link { color: #1f6feb; }

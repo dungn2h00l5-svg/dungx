@@ -4,13 +4,13 @@
  * a browser-extension service worker and Node.js.
  *
  * Load order: data/en.js, data/vi.js, data/thes-core.js, data/thes-en.js, src/core.js,
- * src/en-spell.js, src/en-grammar.js, src/en-style.js, src/vi.js, src/vi-style.js,
+ * src/en-spell.js, src/en-grammar.js, src/en-learner.js, src/en-style.js, src/vi.js, src/vi-style.js,
  * src/common.js, src/synonyms.js, src/engine.js
  */
 (function (root) {
   'use strict';
   const E = (root.GLEngine = root.GLEngine || {});
-  E.version = '2.2.0';
+  E.version = '2.3.0';
 
   /* ---------------- UI language for messages ---------------- */
   E.ui = 'vi';

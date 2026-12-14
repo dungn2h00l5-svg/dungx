@@ -17,7 +17,13 @@ let reply = null;
 globalThis.fetch = async (url, init) => {
   last = { url, headers: init.headers, body: JSON.parse(init.body) };
   const r = typeof reply === 'function' ? reply(last) : reply;
-  return { ok: r.status === 200, status: r.status, text: async () => (typeof r.body === 'string' ? r.body : JSON.stringify(r.body)) };
+  const hdr = r.headers || {};
+  return {
+    ok: r.status === 200,
+    status: r.status,
+    headers: { get: (k) => (k.toLowerCase() in hdr ? hdr[k.toLowerCase()] : null) },
+    text: async () => (typeof r.body === 'string' ? r.body : JSON.stringify(r.body)),
+  };
 };
 const json = (o) => JSON.stringify(o);
 
@@ -117,6 +123,40 @@ const json = (o) => JSON.stringify(o);
   ok(/Khoá API không đúng/.test(AI.message({ code: 'key', message: 'x' }, 'vi')) && /rejected/.test(AI.message({ code: 'key', message: 'x' }, 'en')), 'error messages vi/en');
   ok(AI.configured({ provider: 'custom' }) && !AI.configured({ provider: 'openai' }) && AI.configured({ provider: 'openai', apiKey: 'k' }), 'configured()');
   ok(AI.label('improve', 'vi') === 'Sửa lỗi & viết tự nhiên' && AI.label('improve', 'en') === 'Fix & sound natural', 'labels');
+
+  // 2.3: Gemini is the default; 429 says when to retry; no credit → quota; offline fallback helper.
+  ok(Object.keys(AI.PROVIDERS)[0] === 'gemini' && AI.DEFAULT_PROVIDER === 'gemini' && AI.PROVIDERS.gemini.billing === 'free' && AI.PROVIDERS.openai.billing === 'paid', 'Gemini first and default (free tier)');
+  ok(AI.MAX_CHARS === 2000 && AI.TIMEOUT_MS <= 60000, 'at most 2,000 characters, timeout ≤ 60 s');
+  const errOf = async (cfg, rep) => {
+    reply = rep;
+    try {
+      await AI.run(cfg, req);
+      return null;
+    } catch (x) {
+      return x;
+    }
+  };
+  const g429 = await errOf({ provider: 'gemini', apiKey: 'k' }, { status: 429, body: { error: { code: 429, status: 'RESOURCE_EXHAUSTED', message: 'Quota exceeded', details: [{ '@type': 'type.googleapis.com/google.rpc.RetryInfo', retryDelay: '37s' }] } } });
+  ok(g429 && g429.code === 'rate' && g429.retryAfter === 37 && g429.provider === 'gemini', 'Gemini 429 → rate, retry in 37 s');
+  const gm = AI.message(g429, 'vi');
+  ok(/429/.test(gm) && /miễn phí Gemini/.test(gm) && /Google AI Studio/.test(gm) && /37 giây/.test(gm), 'Gemini 429 message (vi): ' + gm);
+  ok(/free-tier/.test(AI.message(g429, 'en')) && /37 s/.test(AI.message(g429, 'en')), 'Gemini 429 message (en)');
+  const o429 = await errOf({ provider: 'openai', apiKey: 'k' }, { status: 429, headers: { 'retry-after': '20' }, body: { error: { message: 'Rate limit reached' } } });
+  ok(o429.code === 'rate' && o429.retryAfter === 20 && /ChatGPT/.test(AI.message(o429, 'vi')) && /20 giây/.test(AI.message(o429, 'vi')), 'OpenAI 429 uses Retry-After');
+  const oq = await errOf({ provider: 'openai', apiKey: 'k' }, { status: 429, body: { error: { message: 'You exceeded your current quota', code: 'insufficient_quota' } } });
+  ok(oq.code === 'quota' && /ChatGPT Plus/.test(AI.message(oq, 'vi')), 'OpenAI no credit → quota (API billed separately)');
+  const aq = await errOf({ provider: 'anthropic', apiKey: 'k' }, { status: 400, body: { type: 'error', error: { type: 'invalid_request_error', message: 'Your credit balance is too low to access the Anthropic API.' } } });
+  ok(aq.code === 'quota', 'Anthropic low credit → quota');
+  ok(/45 giây/.test(AI.message({ code: 'timeout', provider: 'gemini' }, 'vi')) && /Gemini/.test(AI.message({ code: 'timeout', provider: 'gemini' }, 'vi')), 'timeout message names the provider');
+  ok(/2\.000/.test(AI.message({ code: 'tooLong' }, 'vi')), 'too-long message says 2.000');
+  ok(AI.destination('gemini') === 'Google Gemini' && AI.destination('openai') === 'OpenAI (ChatGPT)' && AI.destination('custom', 'http://localhost:11434/v1') === 'localhost:11434', 'destination labels');
+  const fx = AI.applyMatches('She go to school yesterday', [
+    { offset: 4, length: 2, replacements: [{ value: 'went' }] },
+    { offset: 4, length: 12, replacements: [{ value: 'overlap' }] },
+    { offset: 0, length: 3, replacements: [] },
+  ]);
+  ok(fx && fx.value === 'She went to school yesterday' && fx.count === 1, 'applyMatches: first suggestion, no overlaps');
+  ok(AI.applyMatches('Fine.', []) === null, 'applyMatches: nothing to change → null');
 
   console.log(`${pass} passed, ${fail} failed`);
   process.exit(fail ? 1 : 0);

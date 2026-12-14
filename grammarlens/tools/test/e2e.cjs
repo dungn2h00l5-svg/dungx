@@ -73,6 +73,14 @@ function serve() {
     await chrome.storage.local.set({ settings: Object.assign(cur, p) });
   }, patch);
   const getSettings = () => sw.evaluate(async () => (await chrome.storage.local.get('settings')).settings || {});
+  // AI set-up as the options page leaves it: choices in settings, keys apart in "aiKeys".
+  const setAI = (ai, keys) => sw.evaluate(async ([a, k]) => {
+    const cur = (await chrome.storage.local.get('settings')).settings || {};
+    const hasKey = {};
+    for (const p in k) hasKey[p] = !!k[p];
+    await chrome.storage.local.set({ aiKeys: k, settings: Object.assign(cur, { ai: Object.assign({ models: {}, baseUrls: {} }, a, { hasKey }) }) });
+  }, [ai, keys]);
+  const getKeys = () => sw.evaluate(async () => (await chrome.storage.local.get('aiKeys')).aiKeys || {});
 
   console.log('\n[1] welcome page opens on install');
   await new Promise((r) => setTimeout(r, 1500));
@@ -353,19 +361,27 @@ function serve() {
   ok((await p5.locator('.gl-chip').count()) === 0, 'AI is off by default: no ✨ chip on selection, nothing is sent');
   ok(aiMock.log.length === 0, 'no request reached any AI provider while AI is off');
 
-  await setSettings({ ai: { provider: 'openai', keys: { openai: 'test-key' }, models: {}, baseUrls: { openai: base + '/v1' } } });
+  await setAI({ provider: 'openai', baseUrls: { openai: base + '/v1' } }, { openai: 'test-key' });
   await p5.waitForTimeout(300);
+  // the field marked data-grammarlens="off" never offers AI
+  await p5.click('#off');
+  await p5.keyboard.press('Control+a');
+  await p5.waitForTimeout(600);
+  ok((await p5.locator('.gl-chip').count()) === 0, 'no ✨ AI chip in a data-grammarlens="off" field');
   await p5.click('#ta');
   await p5.keyboard.press('Control+a');
   await p5.waitForSelector('.gl-chip', { timeout: 3000 }).catch(() => {});
   const chipText = (await p5.locator('.gl-chip').textContent().catch(() => '')) || '';
-  ok(/AI/.test(chipText), 'selecting text shows the ✨ AI chip: ' + chipText);
+  const chipTitle = (await p5.locator('.gl-chip').getAttribute('title').catch(() => '')) || '';
+  ok(/AI · ChatGPT/.test(chipText) && /OpenAI \(ChatGPT\)/.test(chipTitle), 'the ✨ AI chip names where the text goes: ' + chipText + ' / ' + chipTitle);
   await p5.locator('.gl-chip').click().catch(() => {});
   await p5.waitForSelector('.gl-card-ai .gl-ai-act', { timeout: 3000 }).catch(() => {});
   const acts = await p5.locator('.gl-card-ai .gl-ai-act').allTextContents();
   ok(acts.length === 7, 'AI card offers 7 actions: ' + acts.join(' | '));
   ok((await p5.locator('.gl-hl.gl-ai').count()) > 0, 'the text sent to the AI is highlighted');
   ok(/ChatGPT/.test(await p5.locator('.gl-card-ai .gl-ai-prov').textContent().catch(() => '')), 'card names the provider (ChatGPT)');
+  const sendNote = (await p5.locator('.gl-card-ai .gl-ai-send').textContent().catch(() => '')) || '';
+  ok(/45/.test(sendNote) && /OpenAI \(ChatGPT\)/.test(sendNote) && aiMock.log.length === 0, 'next to the buttons: “send these 45 characters to OpenAI (ChatGPT)”, nothing sent yet: ' + sendNote);
   await p5.waitForTimeout(300); // let the card finish fading in
   await shot(p5, '11-ai-menu');
   await p5.locator('.gl-card-ai .gl-ai-act').first().click();
@@ -400,6 +416,7 @@ function serve() {
   if (u5) await p5.mouse.click(u5.x + Math.min(8, u5.w / 2), u5.y - 6);
   await p5.waitForSelector('.gl-card .gl-ai-link', { timeout: 3000 }).catch(() => {});
   ok((await p5.locator('.gl-card .gl-ai-link').count()) === 1, 'issue card has “✨ Rewrite sentence with AI”');
+  ok(/OpenAI \(ChatGPT\)/.test((await p5.locator('.gl-card .gl-ai-dest').textContent().catch(() => '')) || ''), 'the card says the sentence goes to OpenAI (ChatGPT)');
   await p5.locator('.gl-card .gl-ai-link').click().catch(() => {});
   await p5.waitForSelector('.gl-card-ai .gl-ai-apply', { timeout: 8000 }).catch(() => {});
   const sentSent = aiMock.log[aiMock.log.length - 1].body.messages[1].content;
@@ -412,6 +429,7 @@ function serve() {
   await p5.waitForTimeout(1500);
   await root(p5).locator('.gl-badge').first().click();
   await p5.waitForSelector('.gl-panel .gl-ai-all', { timeout: 3000 }).catch(() => {});
+  ok(/OpenAI \(ChatGPT\)/.test((await p5.locator('.gl-panel .gl-ai-allrow .gl-ai-dest').textContent().catch(() => '')) || ''), 'panel: “Improve with AI” says where the field goes');
   await p5.locator('.gl-panel .gl-ai-all').click().catch(() => {});
   await p5.waitForSelector('.gl-card-ai .gl-ai-apply', { timeout: 8000 }).catch(() => {});
   await p5.locator('.gl-card-ai .gl-ai-apply').first().click().catch(() => {});
@@ -443,7 +461,7 @@ function serve() {
   ok((await p5.locator('#ce').innerText()).trim() === 'To decide, I made a mistake.', 'AI works in a rich editor too: ' + (await p5.locator('#ce').innerText()).trim());
 
   // wrong key → clear message + settings button
-  await setSettings({ ai: { provider: 'openai', keys: { openai: 'bad' }, models: {}, baseUrls: { openai: base + '/v1' } } });
+  await setAI({ provider: 'openai', baseUrls: { openai: base + '/v1' } }, { openai: 'bad' });
   await p5.waitForTimeout(300);
   await p5.click('#ta');
   await p5.keyboard.press('Control+a');
@@ -454,16 +472,50 @@ function serve() {
   const errText = (await p5.locator('.gl-card-ai .gl-ai-err').textContent().catch(() => '')) || '';
   ok(/khoá API|API key/i.test(errText) && (await p5.locator('.gl-card-ai .gl-act', { hasText: /cài đặt AI|AI settings/i }).count()) === 1, 'a rejected key gives a clear message and a settings button: ' + errText);
   ok((await p5.inputValue('#ta')) === 'Vital results came in.', 'nothing in the text changes on an error');
+  ok(/không thấy lỗi|nothing to fix/i.test((await p5.locator('.gl-card-ai .gl-ai-fallback').textContent().catch(() => '')) || ''), 'offline engine takes over: nothing to fix here');
   await p5.keyboard.press('Escape');
+
+  // Gemini free tier used up (429) → clear message, then the offline engine's fix to review
+  await setAI({ provider: 'gemini', baseUrls: { gemini: base + '/v1beta' } }, { openai: 'bad', gemini: 'limit' });
+  await typeIn(p5, '#ta', 'She go to school yesterday.');
+  await p5.waitForTimeout(300);
+  await p5.keyboard.press('Control+a');
+  await p5.waitForSelector('.gl-chip', { timeout: 3000 }).catch(() => {});
+  await p5.locator('.gl-chip').click().catch(() => {});
+  await p5.locator('.gl-card-ai .gl-ai-act').first().click().catch(() => {});
+  await p5.waitForSelector('.gl-card-ai .gl-ai-err', { timeout: 8000 }).catch(() => {});
+  const e429 = (await p5.locator('.gl-card-ai .gl-ai-err').textContent().catch(() => '')) || '';
+  ok(/429/.test(e429) && /Gemini/.test(e429) && /AI Studio/.test(e429) && /7 (giây|s)/.test(e429), 'Gemini 429: says the free-tier limit was hit and when to retry: ' + e429);
+  const fbIns = await p5.locator('.gl-card-ai .gl-ai-fallback .gl-diff ins').allTextContents();
+  ok(fbIns.join(' ').includes('went'), 'offline engine fix shown as a diff (red/green) to review: ' + JSON.stringify(fbIns));
+  ok((await p5.inputValue('#ta')) === 'She go to school yesterday.', 'the fallback is not applied by itself');
+  await p5.waitForTimeout(200);
+  await shot(p5, '16-ai-429-fallback');
+  await p5.locator('.gl-card-ai .gl-ai-fb-apply').click().catch(() => {});
+  ok((await p5.inputValue('#ta')) === 'She went to school yesterday.', 'Replace applies the offline fix: ' + (await p5.inputValue('#ta')));
+
+  // a site switched off sends nothing, even with AI set up
+  const before = aiMock.log.length;
+  await setSettings({ disabledSites: ['127.0.0.1', 'localhost'] });
+  await p5.waitForTimeout(500);
+  await p5.click('#ta');
+  await p5.keyboard.press('Control+a');
+  await p5.waitForTimeout(700);
+  ok((await p5.locator('.gl-chip').count()) === 0 && aiMock.log.length === before, 'site turned off: no ✨ AI chip and no request');
+  await setSettings({ disabledSites: [] });
+  await p5.waitForTimeout(300);
   ok(p5errors.length === 0, 'no page errors' + (p5errors.length ? ': ' + p5errors.join(' | ') : ''));
 
   // options page: Gemini and Claude, tested through the same fake server
   await opt.goto(extUrl('src/options/options.html#ai'));
   await opt.waitForTimeout(300);
-  ok((await opt.locator('#aiProvider option').count()) === 5, 'options page lists Off + ChatGPT, Gemini, Claude, OpenAI-compatible');
+  ok((await opt.locator('#aiProvider option').count()) === 5, 'options page lists Off + Gemini, ChatGPT, Claude, OpenAI-compatible');
+  ok(/^Gemini/.test(await opt.locator('#aiProvider option').nth(1).textContent()) && /miễn phí|free tier/.test(await opt.locator('#aiProvider option').nth(1).textContent()), 'Gemini is listed first, as the free option');
+  ok((await opt.inputValue('#aiKey')) === '' && /đã lưu|saved/.test(await opt.getAttribute('#aiKey', 'placeholder')), 'a saved key is never shown again, only “saved”');
   await opt.selectOption('#aiProvider', 'gemini');
   await opt.waitForTimeout(300);
   ok(/aistudio\.google\.com/.test(await opt.getAttribute('#aiKeyLink', 'href')), '“Get an API key” links to Google AI Studio');
+  ok(/429/.test(await opt.locator('#aiBilling').textContent()), 'Gemini: free tier limits and error 429 explained');
   await opt.fill('#aiKey', 'g-key');
   await opt.fill('#aiBaseUrl', base + '/v1beta');
   await opt.click('#aiTest');
@@ -473,10 +525,13 @@ function serve() {
   ok(/Gemini/.test(gOut) && /went/.test(gOut), 'Gemini test succeeds: ' + gOut);
   ok(gReq.kind === 'gemini' && gReq.headers['x-goog-api-key'] === 'g-key' && gReq.body.generationConfig.responseMimeType === 'application/json', 'Gemini request: x-goog-api-key header + JSON answer');
   const sG = (await getSettings()).ai || {};
-  ok(sG.provider === 'gemini' && sG.keys.gemini === 'g-key' && sG.keys.openai === 'bad', 'each provider keeps its own key');
+  const kG = await getKeys();
+  ok(sG.provider === 'gemini' && kG.gemini === 'g-key' && kG.openai === 'bad', 'each provider keeps its own key');
+  ok(!('keys' in sG) && sG.hasKey.gemini === true && !JSON.stringify(await getSettings()).includes('g-key'), 'keys are stored apart (aiKeys), never in the settings content scripts read');
   await opt.selectOption('#aiProvider', 'anthropic');
   await opt.waitForTimeout(300);
   ok((await opt.inputValue('#aiKey')) === '' && /claude-opus-5-5/.test(await opt.getAttribute('#aiModel', 'placeholder')), 'Claude: empty key field, default model shown');
+  ok(/tính phí riêng|billed separately/.test(await opt.locator('#aiBilling').textContent()), 'Claude: billed separately');
   await opt.fill('#aiKey', 'a-key');
   await opt.fill('#aiBaseUrl', base + '/v1');
   await opt.click('#aiTest');
@@ -504,7 +559,7 @@ function serve() {
   await shot(pop, '15-ai-popup');
   await pop.locator('#aiBox .gl-ai-apply').first().click().catch(() => {});
   ok((await pop.inputValue('#quickText')) === 'She went to school yesterday.', 'popup AI rewrite applied: ' + (await pop.inputValue('#quickText')));
-  await setSettings({ ai: { provider: 'off', keys: {}, models: {}, baseUrls: {} } });
+  await setAI({ provider: 'off' }, {});
   await pop.waitForTimeout(300);
   ok(!(await pop.locator('#aiBtn').isVisible()), 'turning AI off hides the button again');
 

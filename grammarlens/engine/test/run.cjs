@@ -121,6 +121,109 @@ const FIND = [
   ['Chúng tôi đi thăm quan bảo tàng.', [['thăm quan', 'tham quan']]],
   ['Đội tuyển đã dành chiến thắng.', [['dành chiến thắng', 'giành chiến thắng']]],
   ['Tôi sẽ cập nhập thông tin.', [['cập nhập', 'cập nhật']]],
+  // ---------- English: fixes for false alarms and weak suggestions (v2.3) ----------
+  ["Although the price is high but customers still buy it.", [["high but","high,"]]],
+  ["Because it rained so we stayed home.", [["rained so","rained,"]]],
+  ["He works for an US company.", [["an","a"]]],
+  ["Click an URL to open it.", [["an","a"]]],
+  // ---------- English: common mistakes of Vietnamese learners (v2.3) ----------
+  ["The number of foreign investors in Vietnam have increased.", [["have","has"]]],
+  ["Many people uses smartphones.", [["uses","use"]]],
+  ["Vietnam is a country which have many beaches.", [["have","has"]]],
+  ["Customer satisfaction are important.", [["are","is"]]],
+  ["I go to school yesterday.", [["go","went"]]],
+  ["She go to school yesterday.", [["go","went"]]],
+  ["Last year, the company increase its revenue.", [["increase","increased"]]],
+  ["I am study English.", [["am study","am studying"]]],
+  ["The meeting will be happened tomorrow.", [["be happened","happen"]]],
+  ["The revenue was increased by 10%.", [["was increased","increased"]]],
+  ["Because of the inflation rate rose, prices went up.", [["Because of","Because"]]],
+  ["Despite the company increased prices, sales grew.", [["Despite","Although"]]],
+  ["Thanks to the bad weather, the flight was cancelled.", [["Thanks to","Due to"]]],
+  ["There are many factors affect the price.", [["factors affect","factors that affect"]]],
+  ["The job involves recruiting, training, and to evaluate staff.", [["to evaluate","evaluating"]]],
+  ["This helps employees working better.", [["working","work"]]],
+  ["Exercise helps reducing stress.", [["reducing","reduce"]]],
+  ["This tool helps saving time.", [["saving","save"]]],
+  ["It helps me saving time.", [["saving","save"]]],
+  ["We want to help improving the quality.", [["improving","improve"]]],
+  ["He enjoys to play football.", [["to play","playing"]]],
+  ["I am used to get up early.", [["get","getting"]]],
+  ["She suggested me to go home.", [["suggested me to go","suggested that I go"]]],
+  ["He explained me the procedure.", [["explained me the procedure","explained the procedure to me"]]],
+  ["We are facing with many problems.", [["facing with","facing"]]],
+  ["They invested on real estate.", [["on","in"]]],
+  ["I have 21 years old.", [["have","am"]]],
+  ["I very appreciate your help.", [["very","really"]]],
+  ["See you on next Monday.", [["on next","next"]]],
+  ["Please submit until 5 p.m.", [["until","by"]]],
+  ["There is a big potential for growth.", [["a big potential","significant potential"]]],
+  ["Its important to study.", [["Its","It's"]]],
+  ["Its very important to study.", [["Its","It's"]]],
+  ["Who's book is this?", [["Who's","Whose"]]],
+  ["The tax will effect the price.", [["effect","affect"]]],
+  ["I was born on 2004.", [["on","in"]]],
+  ["Mostly of students agree.", [["Mostly of","Most of"]]],
+  ["Peoples are friendly.", [["Peoples","People"]]],
+  ["The economic of Vietnam is growing.", [["economic","economy"]]],
+  ["I am interesting in economics.", [["interesting","interested"]]],
+  ["In my opinion, I think it is good.", [["In my opinion, I think","In my opinion,"]]],
+  ["I bought laptop yesterday.", [["laptop","a laptop"]]],
+  ["The price went up, we bought less.", [[", we","; we"]]],
+  ["The datas show a trend.", [["datas","data"]]],
+  ["I feel very boring.", [["boring","bored"]]],
+  ["She is very beautiful girl.", [["very beautiful girl","a very beautiful girl"]]],
+  ["The price of houses in big cities are very high.", [["are","is"]]],
+  ["The quality of products and services are improving.", [["are","is"]]],
+  ["Everyone in my family love football.", [["love","loves"]]],
+  ["One of my friends live in Hanoi.", [["live","lives"]]],
+  ["The students in my class is very friendly.", [["is","are"]]],
+  ["In 2023, the number of tourists have increased.", [["have","has"]]],
+  ["The cost of living in Hanoi have risen.", [["have","has"]]],
+  ["He is a man who like music.", [["like","likes"]]],
+  ["I am a student who study economics.", [["study","studies"]]],
+  ["They are companies which produces cars.", [["produces","produce"]]],
+  ["She goes to Da Nang last week.", [["goes","went"]]],
+  ["We visit our grandparents two years ago.", [["visit","visited"]]],
+  ["In 2019, my family move to Hanoi.", [["move","moved"]]],
+  ["He is very tired yesterday.", [["is","was"]]],
+  ["They are at home last night.", [["are","were"]]],
+  ["She is work at a bank.", [["is work","is working"]]],
+  ["They are go to school.", [["are go","are going"]]],
+  ["The accident was happened at night.", [["was happened","happened"]]],
+  ["The problem has been existed for years.", [["been existed","existed"]]],
+  ["Sales were decreased sharply in 2020.", [["were decreased","decreased"]]],
+  ["Due to the price is high, few people buy it.", [["Due to","Because"]]],
+  ["In spite of the weather was bad, we went out.", [["In spite of","Although"]]],
+  ["Thanks to the pandemic, many shops closed.", [["Thanks to","Due to"]]],
+  ["There is a man wants to see you.", [["man wants","man who wants"]]],
+  ["There are many students study abroad.", [["students study","students who study"]]],
+  ["She likes swimming, dancing, and to read.", [["to read","reading"]]],
+  ["I avoid to eat fast food.", [["to eat","eating"]]],
+  ["We are considering to open a new branch.", [["to open","opening"]]],
+  ["She got used to live alone.", [["live","living"]]],
+  ["He suggested us to leave early.", [["suggested us to leave","suggested that we leave"]]],
+  ["She explained him the rules.", [["explained him the rules","explained the rules to him"]]],
+  ["Investment on education is important.", [["on","in"]]],
+  ["I feel exciting about the trip.", [["exciting","excited"]]],
+  ["We are disappointing with the result.", [["disappointing","disappointed"]]],
+  ["I want car.", [["car","a car"]]],
+  ["He is doctor.", [["doctor","a doctor"]]],
+  ["It is good idea.", [["good idea","a good idea"]]],
+  ["This is very important decision.", [["very important decision","a very important decision"]]],
+  ["It was rainy, we stayed at home.", [[", we","; we"]]],
+  ["The company grew fast, it doubled its revenue.", [[", it","; it"]]],
+  ["Its very hard to learn English.", [["Its","It's"]]],
+  ["because its cheap, many people buy it.", [["its","it's"]]],
+  ["This policy effects the poor.", [["effects","affects"]]],
+  ["She was born at 1998.", [["at","in"]]],
+  ["I will call you on next Friday.", [["on next","next"]]],
+  ["Please complete the form until Monday.", [["until","by"]]],
+  ["I have 20 years old.", [["have","am"]]],
+  ["She has 18 years old.", [["has","is"]]],
+  ["I very agree with you.", [["very","really"]]],
+  ["Almost of the students passed.", [["Almost of","Most of"]]],
+  ["The economic of the country is weak.", [["economic","economy"]]],
 ];
 
 /* Options: text, check options, problems that must be found. */
@@ -130,6 +233,11 @@ const FIND_OPTS = [
   ['There are a lot of kids here.', { tone: 'formal' }, [['a lot of', 'many'], ['kids', 'children']]],
   ['The report was written by John.', { picky: true }, [['The report was written by John', 'John wrote the report']]],
   ['The letters are signed by the manager.', { picky: true }, [['The letters are signed by the manager', 'The manager signs the letters']]],
+  // academic upgrades (formal tone, v2.3)
+  ['We got information from 200 firms.', { tone: 'formal' }, [['got information', 'obtained information']]],
+  ['The results show that demand is falling.', { tone: 'formal' }, [['show that', 'demonstrate that']]],
+  ['We looked at the data carefully.', { tone: 'formal' }, [['looked at', 'examined']]],
+  ['This is a big problem for exporters.', { tone: 'formal' }, [['big', 'significant']]],
 ];
 /* Must stay silent with these options. */
 const CLEAN_OPTS = [
@@ -141,10 +249,23 @@ const CLEAN_OPTS = [
   ['Trong bài thơ, tác giả đã thể hiện tình yêu quê hương.', {}],
   ['The economy is very different now. It was the very first time.', {}],
   ['We will make a plan and do our best.', { tone: 'formal' }],
+  // “by hand / by email / by accident” is not the doer: no active-voice rewrite (v2.3)
+  ['The report was written by hand.', { picky: true }],
+  ['The documents were sent by email.', { picky: true }],
+  ['The window was broken by accident.', { picky: true }],
+  ['The house was built by the end of the year.', { picky: true }],
+  ['Big data is changing marketing.', { tone: 'formal' }],
 ];
 
 /* Correct texts: nothing may be reported. */
 const CLEAN = [
+  "I couldn't help laughing at the joke.",
+  "She could not help noticing the mistake.",
+  "We need help funding the project.",
+  "Technology helps learning.",
+  "Data helps marketing teams decide faster.",
+  "The program helps students living in rural areas.",
+  "I helped her using a ladder.",
   'I made this for you guys, and I will go with you tomorrow.',
   'The quick brown fox jumps over the lazy dog.',
   "It's a beautiful day, isn't it? We've been waiting for hours.",
@@ -167,7 +288,23 @@ const CLEAN = [
   '- first item\n- second item\n1) another one',
   'This line is wrapped\nin the middle of a sentence and continues\nhere.',
   'Run `npm install` and then `node index.js` to start.',
+  // v2.3: correct sentences that must stay clean
+  'Although it rained, we went out, but we got wet.',
+  'We work with a US company and share a URL with an MBA student and an HR team.',
+  'We made a decision that changed everything.',
+  'Tata Starbucks opened its first store in Mumbai.',
+  'The board recommended that the CEO resign.',
+  'Had the supplier delivered on time, we would have met the deadline.',
+  'Rarely do we see such rapid growth in a single quarter.',
+  'Each student must submit their report by Friday.',
+  'The data show a clear upward trend.',
+  'Ten thousand dollars is a lot of money for a student.',
 ];
+// v2.3: a larger set of correct English (academic, business and everyday sentences), one per line
+const CLEAN_CORPUS = require('fs')
+  .readFileSync(require('path').join(__dirname, 'clean-en.txt'), 'utf8')
+  .split('\n')
+  .filter((x) => x.trim());
 
 function has(r, text, wrong, rep) {
   return r.matches.some((m) => text.substr(m.offset, m.length) === wrong && (rep === null || (m.replacements[0] && m.replacements[0].value === rep)));
@@ -211,7 +348,13 @@ for (const [text, opts] of CLEAN_OPTS) {
 // synonyms
 const SYN = [
   ['This is an important point.', 'important', 'en', 'significant'],
-  ['Prices increased last year.', 'increased', 'en', 'raised'],
+  ['Prices increased last year.', 'increased', 'en', 'rose'],
+  ['We increased prices last year.', 'increased', 'en', 'raised'],
+  ['Revenue increased sharply.', 'increased', 'en', 'rose'],
+  ['Costs decreased by 5%.', 'decreased', 'en', 'fell'],
+  ['Please book a room.', 'book', 'en', 'reserve'],
+  ['I want to book a table.', 'book', 'en', 'reserve'],
+  ['I read a good book.', 'book', 'en', 'publication'],
   ['There was a sharp increase in sales.', 'increase', 'en', 'rise'],
   ['These problems are serious.', 'problems', 'en', 'issues'],
   ['Important results were found.', 'Important', 'en', 'Significant'],
@@ -241,6 +384,17 @@ for (const text of CLEAN) {
   if (r.matches.length) {
     fail++;
     console.log('✘ false alarm in', JSON.stringify(text), '\n    got:', show(r, text));
+  } else pass++;
+}
+{
+  const bad = [];
+  for (const text of CLEAN_CORPUS) {
+    const r = E.check(text, {});
+    if (r.matches.length) bad.push(JSON.stringify(text) + '  →  ' + show(r, text));
+  }
+  if (bad.length) {
+    fail++;
+    console.log(`✘ false alarms in ${bad.length} of ${CLEAN_CORPUS.length} correct sentences (clean-en.txt):\n    ` + bad.join('\n    '));
   } else pass++;
 }
 // language detection & UI language

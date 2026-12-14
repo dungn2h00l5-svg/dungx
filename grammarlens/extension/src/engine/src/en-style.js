@@ -34,11 +34,16 @@
   }
 
   /* ---------- pattern tables ----------
-   * pattern words: “{make}” any form of the verb, “a|an” alternatives, “*” any word.
+   * pattern words: “{make}” any form of the verb, “a|an” alternatives, “*” any word,
+   * “!that|which” (last) the next word must not be one of these (it is not part of the match).
    * replacement: “{decide}” the verb in the same form, “$2” the 2nd matched word; “;” separates choices. */
   function compile(rows, kind) {
     return rows.map((r) => ({
-      pat: r[0].split(' ').map((p) => (/^\{.+\}$/.test(p) ? { verb: p.slice(1, -1) } : p === '*' ? { any: true } : { alt: new Set(p.split('|')) })),
+      pat: r[0]
+        .split(' ')
+        .map((p) =>
+          /^\{.+\}$/.test(p) ? { verb: p.slice(1, -1) } : p === '*' ? { any: true } : p[0] === '!' ? { not: new Set(p.slice(1).split('|')) } : { alt: new Set(p.split('|')) }
+        ),
       rep: r[1].split(';'),
       vi: r[2],
       en: r[3],
@@ -123,7 +128,7 @@
       ['{cooperate} together', '{cooperate}', R_VI, R_EN],
       ['{postpone} until later', '{postpone}', R_VI, R_EN],
       ['{raise} up', '{raise}', R_VI, R_EN],
-      ['{make} a decision', '{decide}', N_VI, N_EN],
+      ['{make} a decision !that|which|who|whose', '{decide}', N_VI, N_EN],
       ['{make} an attempt to', '{try} to', N_VI, N_EN],
       ['{give} consideration to', '{consider}', N_VI, N_EN],
       ['{take} into consideration', '{consider}', N_VI, N_EN],
@@ -334,6 +339,24 @@
     ],
     'informal'
   );
+  // Academic upgrades (formal tone only): everyday verbs -> the words used in reports and essays.
+  const A_VI = 'Trong bài luận/báo cáo, từ này có cách nói học thuật hơn.';
+  const A_EN = 'Reports and essays usually use a more academic word here.';
+  const ACADEMIC = compile(
+    [
+      ['{get} information|data|results|feedback|approval|permission|access|funding|support|evidence', '{obtain} $2', A_VI, A_EN],
+      ['{show} that', '{demonstrate} that;{indicate} that', A_VI, A_EN],
+      ['{look} at', '{examine};{consider}', A_VI, A_EN],
+      ['{try} to', '{attempt} to', A_VI, A_EN],
+      ['{keep} up', '{maintain}', A_VI, A_EN],
+      ['{find} that', '{discover} that;{observe} that', A_VI, A_EN],
+      ['{need} to', '{require} to;{have} to', A_VI, A_EN, true],
+      ['big !data|deal|bang', 'significant;substantial;major', A_VI, A_EN],
+      ['very important', 'crucial;essential', A_VI, A_EN],
+      ['a lot', 'considerably;substantially', A_VI, A_EN],
+    ],
+    'academic'
+  );
   const START_FORMAL = { but: 'However,', and: 'In addition,;Moreover,', so: 'Therefore,;Thus,', plus: 'In addition,', also: 'In addition,' };
 
   /** Try pattern p at token i; returns { end, rep: [string] } or null. */
@@ -342,6 +365,10 @@
     let tag = null;
     let k = i;
     for (const part of p.pat) {
+      if (part.not) {
+        if (part.not.has(W(k))) return null; // look-ahead only
+        continue;
+      }
       if (k >= n) return null;
       const w = W(k);
       if (part.verb) {
@@ -447,7 +474,7 @@
     // very + weak adjective -> a stronger adjective
     for (let i = 0; i + 1 < n; i++) {
       const w = W(i);
-      if ((w !== 'very' && w !== 'really') || T[i].styled || T[i + 1].styled) continue;
+      if ((w !== 'very' && w !== 'really') || T[i].styled || T[i + 1].styled || T[i + 1].skipSpell) continue;
       const adj = W(i + 1);
       const strong = STRONG[adj];
       if (!strong || !isW(i + 1) || W(i - 1) === 'not' || W(i + 2) === '-') continue;
@@ -477,6 +504,7 @@
         T[i].styled = true;
       }
       runTable(c, INFORMAL, 'EN_INFORMAL', 'style', () => t('Từ khẩu ngữ', 'Informal word'));
+      runTable(c, ACADEMIC, 'EN_ACADEMIC_WORD', 'style', () => t('Từ học thuật hơn', 'More academic word'));
       const first = T.findIndex((x) => x.type === 'word');
       if (first >= 0 && T[first].sentenceStart && !T[first].styled && START_FORMAL[W(first)] && W(first + 1) !== ',' && !sent.looseStart) {
         const w = W(first);
@@ -496,6 +524,10 @@
   const SUBJ_OF = { him: 'he', her: 'she', them: 'they', us: 'we', me: 'I' };
   const OBJ_OF = { he: 'him', she: 'her', they: 'them', we: 'us', i: 'me' };
   const LOWER_START = set('the a an this that these those my your his her its our their some many most all each every no one');
+  const BY_NOT_AGENT = set(
+    'hand mistake accident chance car bus train plane air sea land road rail boat ship bike bicycle taxi foot email e-mail phone telephone post mail fax far now then default design nature birth heart law force night day credit cash cheque check courier hand-delivery'
+  );
+  const BY_THE_NOT_AGENT = set('way time end beginning middle start hour day week month year');
   ST.passive = function (sent, opts) {
     if (!opts || !opts.picky) return null;
     const T = sent.tokens;
@@ -512,6 +544,8 @@
       if (!base || W(b + 2) !== 'by') continue;
       const subj = T.slice(0, b);
       const agent = T.slice(b + 3, last + 1);
+      // “written by hand”, “sent by email”, “by far”: a way or a time, not who did it.
+      if (BY_NOT_AGENT.has(W(b + 3)) || (W(b + 3) === 'the' && BY_THE_NOT_AGENT.has(W(b + 4)))) return null;
       if (subj.length > 6 || agent.length < 1 || agent.length > 4) return null;
       if (!subj.every((x) => x.type === 'word') || !agent.every((x) => x.type === 'word')) return null;
       if (!T[0].sentenceStart || sent.looseStart) return null;

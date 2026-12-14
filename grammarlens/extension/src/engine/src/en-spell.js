@@ -304,5 +304,11 @@
     }
     return [...scored.entries()].sort((x, y) => x[1] - y[1]).filter((x) => x[1] < 2.2).map((x) => x[0]);
   }
+  /** Is this word known only with a capital letter (a name: John, Hanoi, Monday)? */
+  S.isProper = function (word) {
+    load();
+    const e = lower.get(String(word).toLowerCase());
+    return !!e && e.forms.some((f) => /^\p{Lu}/u.test(f));
+  };
   S.load = load;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

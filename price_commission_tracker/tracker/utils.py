@@ -34,8 +34,12 @@ def extract_item_id(text: str) -> str:
 
 
 def parse_inputs(raw: str | Iterable[str]) -> list[str]:
-    """Nhận chuỗi nhiều dòng / dấu phẩy / khoảng trắng → danh sách đầu vào không trùng, giữ thứ tự."""
+    """Nhận chuỗi nhiều dòng / dấu phẩy / khoảng trắng → danh sách đầu vào không trùng, giữ thứ tự.
+
+    Phần sau dấu # ở đầu dòng hoặc sau khoảng trắng là ghi chú, bị bỏ qua (dùng cho file watchlist).
+    """
     if isinstance(raw, str):
+        raw = re.sub(r"(^|\s)#[^\n]*", r"\1", raw)
         parts = re.split(r"[\s,;]+", raw)
     else:
         parts = list(raw)

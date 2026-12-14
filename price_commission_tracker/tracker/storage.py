@@ -11,7 +11,7 @@ from pathlib import Path
 
 import pandas as pd
 
-from .parse import COMMISSION_COLS, PRICE_COLS, PRODUCT_COLS, ParsedBatch
+from .parse import COMMISSION_COLS, CURRENT_COLS, PRICE_COLS, PRODUCT_COLS, ParsedBatch
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS products (
@@ -30,6 +30,12 @@ CREATE TABLE IF NOT EXISTS commission (
     seller_com REAL, shopee_com REAL, commission REAL, is_xtra INTEGER, is_capped INTEGER,
     price_snapshot REAL, suspect INTEGER, recorded_shopee_rate_pct REAL, normalized INTEGER,
     PRIMARY KEY (item_id, date)
+);
+CREATE TABLE IF NOT EXISTS current (
+    item_id TEXT PRIMARY KEY, status TEXT, data_source TEXT, product_name TEXT, shop_name TEXT, cat_id TEXT,
+    cat_name TEXT, product_link TEXT, image_url TEXT, price REAL, sales REAL, rating REAL, commission REAL,
+    seller_com REAL, shopee_com REAL, seller_rate_pct REAL, shopee_rate_pct REAL, total_rate_pct REAL,
+    shopee_rate_source TEXT, is_xtra INTEGER, is_capped INTEGER, fetched_at TEXT
 );
 CREATE TABLE IF NOT EXISTS fetch_log (
     id INTEGER PRIMARY KEY AUTOINCREMENT, fetched_at TEXT DEFAULT CURRENT_TIMESTAMP,
@@ -80,6 +86,16 @@ class Store:
                 (len(batch.products), len(batch.price), len(batch.commission), note),
             )
 
+    def save_current(self, df: pd.DataFrame) -> None:
+        """Lưu ảnh chụp giá/hoa hồng HIỆN TẠI (ghi đè bản cũ của cùng sản phẩm)."""
+        with self._conn() as c:
+            self._upsert(c, "current", df, CURRENT_COLS)
+            c.execute("INSERT INTO fetch_log (n_items, n_price_points, n_commission_points, note) VALUES (?,?,?,?)",
+                      (len(df), 0, 0, "current-batch"))
+
+    def current(self, item_ids: list[str] | None = None) -> pd.DataFrame:
+        return self._read("current", item_ids)
+
     def _read(self, table: str, item_ids: list[str] | None = None) -> pd.DataFrame:
         with self._conn() as c:
             if item_ids:
@@ -110,5 +126,5 @@ class Store:
 
     def clear(self) -> None:
         with self._conn() as c:
-            for t in ("products", "price", "commission", "fetch_log"):
+            for t in ("products", "price", "commission", "current", "fetch_log"):
                 c.execute(f"DELETE FROM {t}")

@@ -1,0 +1,5 @@
+# Danh sách sản phẩm theo dõi hằng ngày — mỗi dòng 1 link sản phẩm hoặc item_id.
+# Đổi tên file này thành watchlist.txt rồi thay bằng sản phẩm của bạn. Dòng bắt đầu bằng # được bỏ qua.
+https://shopee.vn/Ten-san-pham-i.123456.987654321
+https://shopee.vn/product/123456/987654322
+987654323

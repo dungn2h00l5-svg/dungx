@@ -7,11 +7,17 @@ lưu dữ liệu vào máy, rồi **phân tích** giúp bạn:
 - biết giá hôm nay **rẻ hay đắt** so với lịch sử;
 - phát hiện **giảm giá ảo** (đẩy giá lên trước rồi mới "giảm") và **giá gạch ảo**;
 - xem **ngày đôi** (11.11, 12.12…) có rẻ hơn thật không;
-- theo dõi **hoa hồng** (bán 1 đơn được bao nhiêu tiền) và chấm **điểm chọn sản phẩm** cho người làm affiliate.
+- theo dõi **hoa hồng** (bán 1 đơn được bao nhiêu tiền) và chấm **điểm chọn sản phẩm** cho người làm affiliate;
+- lấy **giá & hoa hồng hôm nay** (kèm shop, ngành hàng), tìm sản phẩm theo **từ khóa** hoặc **theo shop**;
+- nhận **cảnh báo** mỗi sáng: giá đáy mới, giảm/tăng mạnh, vừa có "giảm giá ảo", % hoa hồng người bán đổi;
+- tạo **link affiliate** chuẩn `an_redir` hàng loạt;
+- **chạy tự động mỗi ngày** và xuất báo cáo Excel.
 
 > ⚠️ Dữ liệu API **miễn phí cho học tập, nghiên cứu, công cụ nội bộ — không dùng thương mại** (điều khoản của data.addlivetag.com).
 
 ![Tổng quan](docs/tong_quan.png)
+
+![Link affiliate](docs/link_affiliate.png)
 
 ---
 
@@ -66,6 +72,9 @@ Trang `#price-commission-history` là **tài liệu của một API**, không ph
 | `changes_only=1` nên bật | Bật mặc định; app tự lấp các ngày giá đứng yên |
 | % HH sàn nhiễu do **xoay vòng tài khoản** | Cảnh báo + cho khai `base_rate`, `cap` để chuẩn hoá |
 | Link rút gọn giải chậm (~30 lượt/phút) | Tự giải link `s.shopee.vn`/`vn.shp.ee` ở máy mình rồi gửi item_id |
+| Giá hiện tại: **100 sản phẩm/request**, mỗi request gọi nguồn tối đa `max_api` (mặc định 20) | Tự chia lô 100; sản phẩm `stale`/`skipped` gom lại gửi vòng sau, nghỉ 5 giây giữa các vòng |
+| Gặp `sourceRateLimited` / `sourceCooldownSeconds > 0` → **dừng ngay** | Dừng cả vòng quét, báo còn bao nhiêu sản phẩm và chờ bao lâu rồi thử lại |
+| Tìm theo shop: `shopId` bắt buộc, > 0 | Kiểm tra trước khi gọi, báo lỗi dễ hiểu |
 
 ### Vì sao phải "lấp từng ngày"?
 
@@ -89,7 +98,32 @@ trung bình, nếu không thì trung bình sẽ lệch về những ngày có bi
 | **Chuỗi HH nhiễu?** | % HH sàn đổi nhiều hơn hẳn % HH người bán → nhiều khả năng do xoay tài khoản, không phải sàn đổi thật. |
 | **Điểm chọn SP (0–100)** | 40% tiền HH/đơn + 30% số đã bán + 20% giá ổn định + 10% đánh giá, xếp hạng **trong nhóm đang xem**. |
 
+### Cảnh báo (tab ② và lệnh `alerts` / `daily`)
+
+Chỉ xét **N ngày gần nhất** (mặc định 7) để trả lời: *sáng nay có gì cần để ý?*
+
+| Ký hiệu | Khi nào bật |
+|---|---|
+| 🟢 Giá đáy mới | Giá mới nhất thấp hơn **mọi** mức giá trước đó (cần ≥ 14 ngày dữ liệu) |
+| 🟢 Giảm mạnh / 🔴 Tăng mạnh | Giá đổi ≥ 10% so với N ngày trước. Nếu cú giảm là "giảm giá ảo" thì **không** báo 🟢 |
+| ⚠ Nghi giảm giá ảo | Vừa có một lần "đẩy lên rồi giảm về giá cũ" trong N ngày |
+| 💰 HH người bán đổi | % hoa hồng **người bán** (Xtra) đổi — chỉ số này không bị nhiễu do xoay tài khoản |
+| ℹ Giá hôm nay lệch | Giá lấy bằng nút ⚡ lệch ≥ 5% so với giá lịch sử gần nhất |
+
 Các ngưỡng (10%, 14 ngày, 30 ngày…) là giả định hợp lý để học tập, chỉnh được trong `tracker/analysis.py`.
+
+### Link affiliate (tab ⑥ và lệnh `link`)
+
+Theo hướng dẫn *aff-link* của data.addlivetag.com, làm **ngay trên máy, không gọi API**:
+
+```
+https://s.shopee.vn/an_redir?origin_link=<link sản phẩm SẠCH, đã mã hoá>&affiliate_id=<dãy số>&sub_id=<sub1-sub2-sub3-sub4-sub5>
+```
+
+- **Link sạch**: chỉ nhận `shopee.vn/product/<shop>/<item>` hoặc `shopee.vn/<tên>-i.<shop>.<item>`, bỏ hết `?utm_...`
+  (gắn UTM vào landing là vi phạm chính sách). Link sang tên miền khác bị từ chối.
+- **sub_id**: tối đa 5 nhãn, ngăn bằng `-`. Trong từng nhãn app tự bỏ dấu `-`, dấu cách, và đổi chữ có dấu thành
+  không dấu (`tết` → `tet`). Nhãn trống vẫn giữ chỗ: `fb--kolA` = sub1 *fb*, sub2 trống, sub3 *kolA*.
 
 ---
 
@@ -113,19 +147,39 @@ Trình duyệt sẽ mở `http://localhost:8501`.
 
 ### Lần đầu: dùng chế độ DEMO
 
-Chưa có key vẫn chạy được: bật **Chế độ DEMO** ở thanh bên → tab **① Thu thập** → **🚀 Cào dữ liệu**.
+Chưa có key vẫn chạy được: bật **Chế độ DEMO** ở thanh bên → tab **① Thu thập** → **🚀 Cào lịch sử**
+(và thử **⚡ Lấy giá & HH hôm nay**).
 Dữ liệu demo là **giả lập** (tên sản phẩm có chữ "(demo)"), được thiết kế để mỗi kiểu phân tích đều có ví dụ.
 
 ### Dùng dữ liệu thật
 
 1. Đăng nhập **addlivetag.com → API Key → Tạo Key**.
 2. Mở file `.env` (tạo từ `.env.example` khi chạy setup), dán: `ADDLIVETAG_API_KEY=key_của_bạn`.
-3. Chạy lại app, tắt DEMO, dán item_id hoặc link sản phẩm (hoặc tìm theo từ khóa), bấm **🚀 Cào dữ liệu**.
+3. Chạy lại app, tắt DEMO, dán item_id hoặc link sản phẩm (hoặc tìm theo từ khóa / shopId), bấm **🚀 Cào lịch sử**.
 
 ### Dòng lệnh (không cần trình duyệt, tiện chạy tự động mỗi ngày)
 
+`--demo` và `--key` phải đặt **trước** tên lệnh (`fetch`, `now`…).
+
+| Lệnh | Làm gì |
+|---|---|
+| `fetch` | Cào lịch sử, in bảng tổng quan, `--excel` để ghi báo cáo |
+| `now` | Giá & hoa hồng **hôm nay** theo lô (tự dừng khi sàn chặn) |
+| `search` | Tìm sản phẩm có hoa hồng: `--keyword "tai nghe"` hoặc `--shop <shopId>` |
+| `alerts` | In cảnh báo từ dữ liệu đã lưu (`--days 7`) |
+| `daily` | Việc mỗi sáng = cào 30 ngày gần nhất + giá hôm nay + cảnh báo + Excel/CSV vào `reports/` |
+| `link` | Tạo link affiliate: `--aff-id`, `--sub` (lặp tối đa 5 lần), `--ids` hoặc `--file` |
+
 ```bash
 python cli.py --demo fetch --days 180 --excel bao_cao.xlsx
+```
+
+```bash
+python cli.py --demo daily
+```
+
+```bash
+python cli.py link --aff-id 17312345678 --sub fb --sub tet2027 --ids "https://shopee.vn/product/123/456"
 ```
 
 ```bash
@@ -136,11 +190,37 @@ python cli.py fetch --ids 1589295236,45703342049 --days 90 --base-rate 8 --cap 2
 python cli.py search --keyword "tai nghe"
 ```
 
+### Chạy tự động mỗi sáng
+
+1. Copy `watchlist.example.txt` thành `watchlist.txt`, mỗi dòng 1 link/item_id (dòng bắt đầu bằng `#` là ghi chú).
+2. Thử chạy tay một lần: Windows bấm đúp `run_daily_windows.bat`; macOS/Linux `bash run_daily.sh`.
+   Kết quả nằm trong thư mục `reports/`: `bao_cao_<ngày>.xlsx`, `canh_bao_<ngày>.csv`, nhật ký `nhat_ky.txt`.
+3. Hẹn giờ (máy phải đang bật lúc đó):
+
+**Windows** (*Task Scheduler* — trình hẹn giờ có sẵn của Windows), mở Command Prompt trong thư mục app rồi chạy:
+
+```bat
+schtasks /Create /SC DAILY /ST 08:17 /TN "TheoDoiGiaSanCam" /TR "\"%cd%\run_daily_windows.bat\""
+```
+
+**macOS / Linux** (*cron* — trình hẹn giờ của hệ thống): gõ `crontab -e`, thêm dòng sau (sửa đường dẫn):
+
+```bash
+17 8 * * * bash /duong/dan/toi/price_commission_tracker/run_daily.sh
+```
+
+Lần đầu nên cào dài một lần (`python cli.py fetch --file watchlist.txt --days 365`) để có đủ lịch sử; từ đó
+`daily` chỉ cần lấy 30 ngày gần nhất, dữ liệu cũ đã nằm trong SQLite.
+
 ### Kiểm thử
 
 ```bash
 python -m pytest -q
 ```
+
+Trên GitHub, mỗi lần đẩy code hoặc mở pull request, **GitHub Actions** (máy chủ chạy thử tự động của GitHub) chạy
+toàn bộ kiểm thử + thử lệnh `daily` bằng dữ liệu demo — không cần key, không gọi mạng
+(`.github/workflows/price-tracker-tests.yml`).
 
 ---
 
@@ -155,6 +235,9 @@ python -m pytest -q
 | Link độc `javascript:` trong dữ liệu nguồn | Chỉ giữ link `http(s)://` |
 | Chèn công thức Excel (tên SP bắt đầu bằng `=`) | Thêm dấu `'` trước chữ bắt đầu bằng `= + - @` khi xuất Excel/CSV |
 | Câu lệnh SQL bị chèn | Dùng tham số `?`, không ghép chuỗi |
+| Tên sản phẩm chứa ký tự định dạng / link giả | Escape ký tự markdown trước khi hiện cảnh báo trên app |
+| Link affiliate trỏ sang trang lạ | Chỉ nhận link sản phẩm `shopee.vn`, `affiliate_id` phải là số, sub bị lọc ký tự |
+| `watchlist.txt`, báo cáo lộ lên GitHub | `reports/` và `watchlist.txt` nằm trong `.gitignore` |
 
 **Lưu ý khi chia sẻ:** app chạy trên máy bạn (`localhost`). Nếu đưa lên mạng cho người khác dùng, ai mở app cũng
 gọi API bằng key của bạn → cần thêm đăng nhập, hoặc để mỗi người tự dán key của họ.
@@ -170,18 +253,23 @@ gọi API bằng key của bạn → cần thêm đăng nhập, hoặc để m�
 - Kho lịch sử là của data.addlivetag.com: sản phẩm họ chưa theo dõi sẽ trả `no_data`.
 - "Giảm giá ảo", "giá gạch ảo" là **dấu hiệu để kiểm tra thêm**, không phải kết luận pháp lý.
 - Khi không khai `base_rate`, % HH sàn trong lịch sử là của tài khoản hệ thống dùng hôm đó (3,5% / 5% / 8%…).
+- Giá hôm nay (nút ⚡) có thể là bản lưu cũ (`stale`) khi nguồn tạm lỗi; app ghi rõ số sản phẩm như vậy.
+- Lịch chạy tự động chỉ chạy khi máy bật. Muốn chạy kể cả khi tắt máy cần một máy chủ luôn bật (VPS…).
 
 ## 6. Cấu trúc thư mục
 
 ```
 app.py              giao diện web (Streamlit)
 cli.py              bản dòng lệnh
-tracker/client.py   gọi API: chia lô, hạn mức, thử lại, giải link rút gọn
-tracker/parse.py    JSON → 3 bảng; lấp điểm cuối khi changes_only
-tracker/storage.py  lưu SQLite
-tracker/analysis.py các phép phân tích
+tracker/client.py   gọi API: lịch sử, giá hiện tại theo lô, tìm theo từ khóa/shop; chia lô, hạn mức, thử lại
+tracker/parse.py    JSON → bảng; lấp điểm cuối khi changes_only
+tracker/storage.py  lưu SQLite (lịch sử + ảnh chụp giá hôm nay)
+tracker/analysis.py các phép phân tích + cảnh báo
+tracker/affiliate.py tạo link affiliate an_redir
 tracker/charts.py   biểu đồ Plotly
 tracker/report.py   xuất Excel/CSV
 tracker/demo.py     dữ liệu giả lập cùng cấu trúc JSON
-tests/              28 bài kiểm thử tự động
+tests/              52 bài kiểm thử tự động
+run_daily_windows.bat / run_daily.sh   chạy việc hằng ngày (dùng với Task Scheduler / cron)
+watchlist.example.txt                  mẫu danh sách sản phẩm theo dõi
 ```

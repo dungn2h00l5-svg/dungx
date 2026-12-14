@@ -24,7 +24,22 @@ OVERVIEW_LABELS = {
 }
 
 
-def build_tables(price_df: pd.DataFrame, comm_df: pd.DataFrame, products_df: pd.DataFrame) -> dict[str, pd.DataFrame]:
+ALERT_LABELS = {"item_id": "item_id", "product_name": "Tên sản phẩm", "level": "Mức", "kind": "Loại",
+                "message": "Nội dung", "date": "Ngày"}
+CURRENT_LABELS = {
+    "item_id": "item_id", "status": "Trạng thái", "data_source": "Nguồn", "product_name": "Tên sản phẩm",
+    "shop_name": "Shop", "cat_id": "Mã ngành", "cat_name": "Ngành hàng", "product_link": "Link", "image_url": "Ảnh",
+    "price": "Giá hiện tại", "sales": "Đã bán", "rating": "Đánh giá", "commission": "Hoa hồng/đơn (₫)",
+    "seller_com": "HH người bán (₫)", "shopee_com": "HH sàn (₫)", "seller_rate_pct": "% HH người bán",
+    "shopee_rate_pct": "% HH sàn", "total_rate_pct": "Tổng % HH", "shopee_rate_source": "Nguồn % sàn",
+    "is_xtra": "Có Xtra?", "is_capped": "Chạm trần?", "fetched_at": "Lúc lấy",
+}
+
+
+def build_tables(price_df: pd.DataFrame, comm_df: pd.DataFrame, products_df: pd.DataFrame,
+                 current_df: pd.DataFrame | None = None, alerts_df: pd.DataFrame | None = None
+                 ) -> dict[str, pd.DataFrame]:
+    """Các sheet của báo cáo. `current_df` (giá hiện tại) và `alerts_df` (cảnh báo) là tuỳ chọn."""
     ov = A.overview(price_df, comm_df, products_df)
     names = products_df.set_index("item_id")["product_name"].to_dict() if not products_df.empty else {}
     events, fakes, infl, dd = [], [], [], []
@@ -45,8 +60,13 @@ def build_tables(price_df: pd.DataFrame, comm_df: pd.DataFrame, products_df: pd.
         if not products_df.empty else price_df
     comm_named = comm_df.merge(products_df[["item_id", "product_name"]], on="item_id", how="left") \
         if not products_df.empty else comm_df
-    return {
-        "Tong_quan": ov.rename(columns=OVERVIEW_LABELS),
+    tables = {}
+    if alerts_df is not None:
+        tables["Canh_bao"] = alerts_df.rename(columns=ALERT_LABELS)
+    tables["Tong_quan"] = ov.rename(columns=OVERVIEW_LABELS)
+    if current_df is not None and not current_df.empty:
+        tables["Gia_hien_tai"] = current_df.rename(columns=CURRENT_LABELS)
+    return tables | {
         "Gia_theo_ngay": price_named,
         "Hoa_hong_theo_ngay": comm_named,
         "Su_kien_doi_gia": cat(events),

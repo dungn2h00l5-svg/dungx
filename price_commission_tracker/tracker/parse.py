@@ -223,3 +223,49 @@ def summarize_warnings(warnings: list[str]) -> list[str]:
         out.append(f"{msg} ({len(ids)} sản phẩm)" if len(ids) > 1 else (f"{ids[0]}: {msg}" if ids else msg))
     return out
 
+
+# ---------------------------------------------------------------- giá hiện tại (batch)
+CURRENT_COLS = [
+    "item_id", "status", "data_source", "product_name", "shop_name", "cat_id", "cat_name", "product_link",
+    "image_url", "price", "sales", "rating", "commission", "seller_com", "shopee_com", "seller_rate_pct",
+    "shopee_rate_pct", "total_rate_pct", "shopee_rate_source", "is_xtra", "is_capped", "fetched_at",
+]
+
+
+def parse_batch_products(found: dict[str, dict]) -> pd.DataFrame:
+    """products{} từ product_batch_all → bảng giá/hoa hồng HIỆN TẠI (mỗi sản phẩm 1 dòng)."""
+    now = datetime.now().isoformat(timespec="seconds")
+    rows = []
+    for key, p in found.items():
+        info = p.get("productInfo") or {}
+        cat_ids = info.get("catIds") or []
+        rows.append({
+            "item_id": str(info.get("itemId") or p.get("itemId") or key),
+            "status": p.get("status"),
+            "data_source": p.get("dataSource") or info.get("dataSource"),
+            "product_name": info.get("productName"),
+            "shop_name": info.get("shopName"),
+            "cat_id": str(info.get("catId") or (cat_ids[-1] if cat_ids else "")) or None,
+            "cat_name": info.get("catName"),  # chỉ có ~58% sản phẩm; vắng thì để trống
+            "product_link": _safe_link(info.get("productLink")),
+            "image_url": _safe_link(info.get("imageUrl")),
+            "price": _num(info.get("price")),
+            "sales": _num(info.get("sales")),
+            "rating": _num(info.get("rating")),
+            "commission": _num(info.get("commission")),
+            "seller_com": _num(info.get("sellerComFinal")),
+            "shopee_com": _num(info.get("shopeeComFinal")),
+            "seller_rate_pct": _pct(info, "sellerRatePercent", "sellerRate"),
+            "shopee_rate_pct": _pct(info, "shopeeRatePercent", "shopeeRate"),
+            "total_rate_pct": _num(info.get("totalRatePercent")),
+            "shopee_rate_source": info.get("shopeeRateSource"),
+            "is_xtra": bool(info.get("isXtra", False)),
+            "is_capped": bool(info.get("isCapped", False)),
+            "fetched_at": now,
+        })
+    df = pd.DataFrame(rows, columns=CURRENT_COLS)
+    if not df.empty:
+        miss = df["total_rate_pct"].isna()
+        df.loc[miss, "total_rate_pct"] = df.loc[miss, "seller_rate_pct"].fillna(0) + df.loc[miss, "shopee_rate_pct"].fillna(0)
+    return df
+

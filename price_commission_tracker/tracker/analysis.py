@@ -295,3 +295,85 @@ def price_index(price_df: pd.DataFrame, item_ids: list[str]) -> pd.DataFrame:
         p = d["price"].dropna()
         frames[str(i)] = p / p.iloc[0] * 100
     return pd.DataFrame(frames)
+
+
+# ------------------------------------------------------------------------ cảnh báo
+
+def _vnd(v) -> str:
+    return f"{v:,.0f} ₫".replace(",", ".")
+
+
+ALERT_COLS = ["item_id", "product_name", "level", "kind", "message", "date"]
+_LEVEL_ORDER = {"⚠": 0, "🟢": 1, "🔴": 2, "💰": 3, "ℹ": 4}
+
+
+def alerts(price_df: pd.DataFrame, comm_df: pd.DataFrame, products_df: pd.DataFrame,
+           current_df: pd.DataFrame | None = None, recent_days: int = 7, move_pct: float = 10.0) -> pd.DataFrame:
+    """Những điều ĐÁNG CHÚ Ý trong `recent_days` ngày gần nhất — để xem nhanh mỗi sáng.
+
+    🟢 giá thấp nhất trong dữ liệu / giảm mạnh · 🔴 tăng mạnh · ⚠ vừa có "giảm giá ảo"
+    💰 % hoa hồng NGƯỜI BÁN đổi (chỉ số này không bị nhiễu do xoay tài khoản) · ℹ giá live lệch giá lịch sử.
+    """
+    names = products_df.set_index("item_id")["product_name"].to_dict() if not products_df.empty else {}
+    rows: list[dict] = []
+
+    def add(item, level, kind, msg, when):
+        rows.append({"item_id": item, "product_name": names.get(item) or f"SP {item}", "level": level,
+                     "kind": kind, "message": msg, "date": when})
+
+    for item in price_df["item_id"].astype(str).unique():
+        d = daily_series(price_df, item)
+        p = d["price"].dropna()
+        if len(p) < 2:
+            continue
+        last, cur = p.index[-1], p.iloc[-1]
+        cutoff = last - pd.Timedelta(days=recent_days)
+        before = p[p.index <= cutoff]
+        fake = detect_fake_discounts(d)
+        recent_fake = fake[fake["drop_date"] > cutoff] if not fake.empty else fake
+        for _, f in recent_fake.iterrows():
+            add(item, "⚠", "fake_discount",
+                f"Nghi giảm giá ảo: đẩy lên {_vnd(f['peak_price'])} rồi 'giảm' về {_vnd(f['price_after_drop'])} "
+                f"(giá thường {_vnd(f['baseline_price'])})", f["drop_date"])
+        if len(before) >= 14 and cur < before.min():
+            add(item, "🟢", "new_low", f"Giá thấp nhất trong dữ liệu: {_vnd(cur)} (trước đó thấp nhất {_vnd(before.min())})",
+                last)
+        if not before.empty:
+            ref = before.iloc[-1]
+            chg = (cur / ref - 1) * 100 if ref else 0
+            # Vừa "giảm giá ảo" thì cú giảm đó không phải rẻ thật → không báo 🟢 giảm mạnh
+            if chg <= -move_pct and recent_fake.empty:
+                add(item, "🟢", "drop", f"Giảm {abs(chg):.0f}% trong {recent_days} ngày: {_vnd(ref)} → {_vnd(cur)}", last)
+            elif chg >= move_pct:
+                add(item, "🔴", "rise", f"Tăng {chg:.0f}% trong {recent_days} ngày: {_vnd(ref)} → {_vnd(cur)}", last)
+
+    if comm_df is not None and not comm_df.empty:
+        for item in comm_df["item_id"].astype(str).unique():
+            dc = daily_commission(comm_df, item)
+            s = dc["seller_rate_pct"].dropna()
+            if len(s) < 2:
+                continue
+            cutoff = s.index[-1] - pd.Timedelta(days=recent_days)
+            before = s[s.index <= cutoff]
+            if not before.empty and round(before.iloc[-1], 3) != round(s.iloc[-1], 3):
+                word = "tăng" if s.iloc[-1] > before.iloc[-1] else "giảm"
+                add(item, "💰", "seller_rate", f"% hoa hồng người bán {word}: {before.iloc[-1]:g}% → {s.iloc[-1]:g}%",
+                    s.index[-1])
+
+    if current_df is not None and not current_df.empty:
+        last_hist = {i: daily_series(price_df, i)["price"].dropna() for i in current_df["item_id"].astype(str)}
+        for r in current_df.itertuples():
+            h = last_hist.get(str(r.item_id))
+            if h is None or h.empty or pd.isna(r.price) or not h.iloc[-1]:
+                continue
+            diff = (r.price / h.iloc[-1] - 1) * 100
+            if abs(diff) >= 5:
+                add(str(r.item_id), "ℹ", "live_vs_history",
+                    f"Giá hôm nay {_vnd(r.price)} lệch {diff:+.0f}% so với giá lịch sử gần nhất {_vnd(h.iloc[-1])}",
+                    pd.Timestamp(str(r.fetched_at)[:10]) if r.fetched_at else None)
+
+    out = pd.DataFrame(rows, columns=ALERT_COLS)
+    if not out.empty:
+        out = out.sort_values(["level", "date"], key=lambda c: c.map(_LEVEL_ORDER) if c.name == "level" else c,
+                              ascending=[True, False]).reset_index(drop=True)
+    return out

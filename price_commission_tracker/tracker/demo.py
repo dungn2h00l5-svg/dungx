@@ -232,6 +232,53 @@ def demo_history_response(item_ids, type_: str = "both", days: int = 90, date_fr
     return resp
 
 
+DEMO_CATEGORIES = {"double_day": ("100013", "Thiết bị điện tử"), "fake_discount": ("100011", "Thời trang nam"),
+                   "downtrend": ("100010", "Nhà cửa & đời sống"), "stable": ("100630", "Sắc đẹp"),
+                   "volatile": ("100630", "Sắc đẹp"), "uptrend": ("100010", "Nhà cửa & đời sống"),
+                   "inflated_original": ("100013", "Thiết bị điện tử"), "weekly_flash": ("100630", "Sắc đẹp")}
+
+
+def demo_batch_response(item_ids, base_rate=None, cap=None, cache_only=False, max_api=None,
+                        today: date | None = None) -> dict:
+    """Giả lập product-data-batch.php: giá & hoa hồng HIỆN TẠI."""
+    today = today or date.today()
+    cap_vnd = int(cap) if cap else 40000
+    br = None if base_rate is None else (float(base_rate) / 100 if float(base_rate) >= 1 else float(base_rate))
+    products = []
+    for raw in item_ids:
+        item_id = "".join(ch for ch in str(raw) if ch.isdigit())
+        if not item_id:
+            products.append({"input": str(raw), "itemId": None, "status": "error", "reason": "invalid_item_id_or_url"})
+            continue
+        _, name, _, kind, seller, has_shopee = _profile(item_id)
+        _, price, _, _ = _price_path(item_id, today - timedelta(days=729), today)[-1]  # khớp với chuỗi lịch sử
+        rng = random.Random(_seed(item_id) + int(today.strftime("%j")))
+        rate = (br if br is not None else rng.choice(ACCOUNT_TIERS)) if has_shopee else 0.0
+        raw_shopee = price * rate
+        cat_id, cat_name = DEMO_CATEGORIES.get(kind, ("100000", "Khác"))
+        info = {
+            "itemId": item_id, "catId": int(cat_id), "catIds": [100000, int(cat_id)], "catName": cat_name,
+            "productName": name, "shopName": "Shop demo", "imageUrl": None,
+            "productLink": f"https://shopee.vn/product/1000000/{item_id}", "price": price,
+            "sales": 500 + _seed(item_id) % 20000, "rating": 4.8,
+            "commission": round(price * seller + min(raw_shopee, cap_vnd)),
+            "sellerComFinal": round(price * seller), "shopeeComFinal": round(min(raw_shopee, cap_vnd)),
+            "sellerRate": seller, "shopeeRate": rate, "sellerRatePercent": round(seller * 100, 2),
+            "shopeeRatePercent": round(rate * 100, 2), "totalRatePercent": round((seller + rate) * 100, 2),
+            "shopeeRateSource": "request_base_rate" if br is not None else "api_or_db",
+            "isXtra": seller > 0, "isCapped": raw_shopee > cap_vnd, "dataSource": "db",
+        }
+        products.append({"input": str(raw), "itemId": int(item_id), "status": "success", "dataSource": "db",
+                         "productInfo": info})
+    n = len(products)
+    return {"status": "success", "requested": n, "returned": n,
+            "summary": {"fromCache": sum(p["status"] == "success" for p in products), "fromApi": 0, "stale": 0,
+                        "skipped": 0, "notFound": 0, "invalid": sum(p["status"] == "error" for p in products)},
+            "limits": {"maxItems": 100, "maxApiPerRequest": max_api or 20, "apiFetched": 0, "apiRemaining": 300,
+                       "dbRemaining": 2000 - n, "sourceRateLimited": False, "sourceCooldownSeconds": 0},
+            "products": products, "demo": True}
+
+
 def _fold(s: str) -> str:
     s = unicodedata.normalize("NFD", s.lower())
     return "".join(ch for ch in s if unicodedata.category(ch) != "Mn").replace("đ", "d")
@@ -269,6 +316,27 @@ class DemoClient:
 
     def search_products(self, keyword, *, page=1, limit=50, sort_type=1):
         return demo_search_response(keyword)
+
+    def shop_products(self, shop_id, *, page=1, limit=50, sort_type=1):
+        res = demo_search_response("")
+        res.update({"shopId": int(shop_id), "shopName": "Shop demo"})
+        return res
+
+    def product_batch_all(self, item_ids, *, base_rate=None, cap=None, cache_only=False, max_api=20, max_rounds=3,
+                          pause=5, progress=None):
+        ids = list(dict.fromkeys(str(i) for i in item_ids))
+        found, errors = {}, []
+        for i in range(0, len(ids), 100):
+            resp = demo_batch_response(ids[i:i + 100], base_rate, cap, cache_only, max_api)
+            for p in resp["products"]:
+                if p["status"] == "success":
+                    found[str(p["itemId"])] = p
+                else:
+                    errors.append(f"{p['input']}: {p.get('reason')}")
+            if progress:
+                progress(len(found), len(ids))
+        return {"products": found, "pending": [], "stale": [], "not_found": [], "errors": errors,
+                "cooldown_seconds": 0, "responses": []}
 
     def normalize_inputs(self, inputs):
         from .utils import extract_item_id  # demo: không gọi mạng để giải link rút gọn

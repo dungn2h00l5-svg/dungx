@@ -12,9 +12,10 @@ import streamlit as st
 
 from tracker import analysis as A
 from tracker import charts as C
+from tracker.affiliate import AffiliateError, build_affiliate_link, build_sub_id
 from tracker.client import AddLiveTagClient, ApiError
 from tracker.demo import DEMO_IDS, DemoClient
-from tracker.parse import parse_many, summarize_warnings
+from tracker.parse import parse_batch_products, parse_many, summarize_warnings
 from tracker.report import build_tables, to_csv_bytes, to_excel_bytes
 from tracker.storage import Store
 from tracker.utils import load_api_key, parse_inputs
@@ -36,6 +37,21 @@ def vnd(v) -> str:
 
 def pct(v, digits=1) -> str:
     return "—" if v is None or pd.isna(v) else f"{v:.{digits}f}%".replace(".", ",")
+
+
+def md_escape(text) -> str:
+    """Tên sản phẩm đến từ API (người ngoài đặt) → vô hiệu ký tự markdown để không chèn được link/định dạng."""
+    return "".join("\\" + ch if ch in "\\`*_{}[]()<>#+-.!|~" else ch for ch in str(text))
+
+
+def show_api_error(e: ApiError) -> None:
+    if e.status_code == 401:
+        st.error("🔑 API từ chối vì thiếu/sai API key. Lấy key: đăng nhập addlivetag.com → API Key → "
+                 f"Tạo Key.\n\nThông báo gốc: {e}")
+    elif e.status_code == 429:
+        st.error("⏳ Gọi quá nhanh, máy chủ tạm chặn. Đợi 1–2 phút rồi thử lại.")
+    else:
+        st.error(f"Lỗi API: {e}")
 
 
 # ------------------------------------------------------------------ thanh bên
@@ -84,7 +100,7 @@ if "last_ids" not in st.session_state:
     st.session_state["last_ids"] = []
 
 tabs = st.tabs(["📘 Nguyên lý", "① Thu thập", "② Tổng quan", "③ Lịch sử giá", "④ Hoa hồng", "⑤ So sánh",
-                "⑥ Xuất dữ liệu"])
+                "⑥ Link affiliate", "⑦ Xuất dữ liệu"])
 
 # ------------------------------------------------------------------ 📘 Nguyên lý
 with tabs[0]:
@@ -101,7 +117,8 @@ Trang `data.addlivetag.com/#price-commission-history` chính là **tài liệu c
 cách đúng, nhanh và bền hơn cào HTML.
 
 **2. Quy trình 4 bước**
-1. **Gửi yêu cầu** tới `history.php` kèm *API key* (giống thẻ thành viên để hệ thống biết ai đang gọi).
+1. **Gửi yêu cầu** tới `history.php` (lịch sử) hoặc `product-data-batch.php` (giá *hôm nay*) kèm *API key*
+   (giống thẻ thành viên để hệ thống biết ai đang gọi).
 2. **Nhận JSON** — văn bản có cấu trúc kiểu `{"date": "2026-12-12", "price": 129000}`.
 3. **Lưu** vào file SQLite trên máy (một database gói gọn trong 1 file). Cào lại không bị trùng.
 4. **Phân tích** bằng pandas (thư viện xử lý bảng của Python) rồi vẽ biểu đồ.
@@ -110,6 +127,8 @@ cách đúng, nhanh và bền hơn cào HTML.
 - Tối đa **50 sản phẩm/lần gọi**, **730 ngày**, **20.000 điểm dữ liệu/lần** → app tự chia lô.
 - Tối đa **600 sản phẩm/phút** → app tự chờ khi gần chạm hạn mức; bị từ chối (HTTP 429) thì nghỉ rồi thử lại.
 - Dữ liệu theo **ngày**: mỗi sản phẩm 1 dòng/ngày.
+- Giá **hiện tại** lấy theo lô 100 sản phẩm. Nếu sàn đang chặn (*cooldown*), app **dừng ngay** và báo
+  những sản phẩm còn dở để thử lại sau — tài liệu API yêu cầu như vậy.
 
 **4. Các phân tích**
 | Phân tích | Câu hỏi trả lời |
@@ -120,6 +139,10 @@ cách đúng, nhanh và bền hơn cào HTML.
 | Hiệu ứng ngày đôi | 11.11, 12.12 có thật sự rẻ hơn tuần trước đó? |
 | Hoa hồng | Bán 1 đơn được bao nhiêu tiền? Tỷ lệ có ổn định không? |
 | Điểm chọn sản phẩm | Nên ưu tiên quảng bá sản phẩm nào? |
+| Cảnh báo | Hôm nay có gì cần để ý: giá đáy mới, giảm/tăng mạnh, vừa "giảm giá ảo", HH người bán đổi? |
+
+**5. Link affiliate** (tab ⑥): ghép link sản phẩm *sạch* + mã affiliate của bạn thành link
+`s.shopee.vn/an_redir?...` đúng chuẩn. Làm ngay trên máy, không gọi API, không gửi mã của bạn đi đâu.
 """)
 
 # ------------------------------------------------------------------ ① Thu thập
@@ -141,20 +164,39 @@ with tabs[1]:
                      help="Ví dụ link: https://shopee.vn/ten-san-pham-i.123456.987654321 → item_id = 987654321")
         raw_ids = parse_inputs(st.session_state["ids_text"])
         st.caption(f"Nhận diện được **{len(raw_ids)}** sản phẩm.")
-        go_btn = st.button("🚀 Cào dữ liệu", type="primary", disabled=not raw_ids or (not demo and not api_key))
-        if not demo and not api_key:
+        no_key = not demo and not api_key
+        b1, b2 = st.columns(2)
+        go_btn = b1.button("🚀 Cào lịch sử", type="primary", disabled=not raw_ids or no_key,
+                           help="Lịch sử giá & hoa hồng theo ngày (history.php).")
+        now_btn = b2.button("⚡ Lấy giá & HH hôm nay", disabled=not raw_ids or no_key,
+                            help="Giá, hoa hồng, shop, ngành hàng HIỆN TẠI (product-data-batch.php). "
+                                 "Dùng để so với lịch sử và phát hiện thay đổi trong ngày.")
+        if no_key:
             st.warning("Chưa có API key: nhập key ở thanh bên, hoặc bật chế độ DEMO.")
     with right:
-        st.subheader("Hoặc tìm theo từ khóa")
-        kw = st.text_input("Từ khóa (vd: tai nghe, áo thun)", key="kw")
-        if st.button("🔍 Tìm sản phẩm có hoa hồng", disabled=not kw or (not demo and not api_key)):
+        st.subheader("Hoặc tìm sản phẩm có hoa hồng")
+        mode = st.radio("Tìm theo", ["Từ khóa", "Mã shop (shopId)"], horizontal=True, key="search_mode")
+        if mode == "Từ khóa":
+            q = st.text_input("Từ khóa (vd: tai nghe, áo thun)", key="kw")
+        else:
+            q = st.text_input("shopId (dãy số, vd 1000000)", key="shop_id",
+                              help="Link shop dạng shopee.vn/shop/<shopId>; hoặc lấy từ cột shopId khi tìm theo "
+                                   "từ khóa.")
+        bad_shop = mode != "Từ khóa" and q and not q.strip().isdigit()
+        if bad_shop:
+            st.caption("shopId phải là dãy số dương.")
+        if st.button("🔍 Tìm", disabled=not q or bad_shop or (not demo and not api_key)):
             try:
-                res = client.search_products(kw, limit=50)
+                res = client.search_products(q, limit=50) if mode == "Từ khóa" else client.shop_products(q, limit=50)
                 st.session_state["search_res"] = res.get("products", [])
                 if res.get("stale") or res.get("warning"):
-                    st.caption(f"ℹ️ {res.get('warning') or 'Kết quả từ bản lưu cũ (nguồn tạm lỗi).'}")
+                    st.caption("ℹ️ " + md_escape(res.get("warning") or "Kết quả từ bản lưu cũ (nguồn tạm lỗi)."))
+                if not res.get("products"):
+                    st.caption("Không tìm thấy sản phẩm nào.")
             except ApiError as e:
-                st.error(f"Lỗi API: {e}")
+                show_api_error(e)
+            except ValueError as e:
+                st.error(str(e))
         found = st.session_state.get("search_res", [])
         if found:
             opts = [f"{p['itemId']} · {p.get('name', '')[:60]} · {vnd(p.get('price'))}" for p in found]
@@ -167,7 +209,7 @@ with tabs[1]:
             # Link rút gọn s.shopee.vn / vn.shp.ee: tự giải ở máy mình rồi gửi item_id (API khuyên làm vậy)
             ids, unresolved = client.normalize_inputs(raw_ids)
             if unresolved:
-                st.warning("Không tự tách được item_id từ: " + ", ".join(unresolved[:5]) +
+                st.warning("Không tự tách được item_id từ: " + md_escape(", ".join(unresolved[:5])) +
                            " — vẫn gửi nguyên link để API thử giải.")
             responses = client.history_all(
                 ids, type_=type_, days=days, changes_only=changes_only,
@@ -185,16 +227,41 @@ with tabs[1]:
             if uniq:
                 with st.expander(f"⚠️ {len(uniq)} cảnh báo từ API"):
                     for w in uniq:
-                        st.write("•", w)
+                        st.markdown("• " + md_escape(w))
         except ApiError as e:
             bar.empty()
-            if e.status_code == 401:
-                st.error("🔑 API từ chối vì thiếu/sai API key. Lấy key: đăng nhập addlivetag.com → API Key → "
-                         f"Tạo Key.\n\nThông báo gốc: {e}")
-            elif e.status_code == 429:
-                st.error("⏳ Gọi quá nhanh (vượt 600 sản phẩm/phút). Đợi 1 phút rồi thử lại.")
-            else:
-                st.error(f"Lỗi API: {e}")
+            show_api_error(e)
+
+    if now_btn:
+        bar = st.progress(0.0, text="Đang lấy giá hiện tại…")
+        try:
+            ids, _ = client.normalize_inputs(raw_ids)
+            res = client.product_batch_all(
+                ids, base_rate=base_rate if base_rate > 0 else None, cap=int(cap) if base_rate > 0 else None,
+                progress=lambda done, total: bar.progress(min(1.0, done / max(total, 1)),
+                                                          text=f"Đã có {done}/{total} sản phẩm"),
+            )
+            bar.empty()
+            cur_df = parse_batch_products(res["products"])
+            if not cur_df.empty:
+                store.save_current(cur_df)
+            st.success(f"✅ Có giá hiện tại của {len(cur_df)}/{len(ids)} sản phẩm. Xem ở tab ② Tổng quan.")
+            if res["cooldown_seconds"]:
+                st.warning(f"⏸ Sàn đang tạm chặn nguồn dữ liệu, app đã **dừng** đúng như tài liệu API yêu cầu. "
+                           f"Thử lại sau khoảng {res['cooldown_seconds']} giây cho "
+                           f"{len(res['pending']) + len(res['stale'])} sản phẩm còn lại.")
+            elif res["pending"]:
+                st.info(f"⏳ {len(res['pending'])} sản phẩm chưa lấy kịp (giới hạn gọi nguồn mỗi lần). Bấm lại sau ít "
+                        "phút để lấy tiếp.")
+            if res["stale"]:
+                st.caption(f"ℹ️ {len(res['stale'])} sản phẩm đang dùng bản lưu cũ (stale) vì nguồn tạm lỗi.")
+            if res["not_found"]:
+                st.caption("Không tìm thấy (đã xoá/ẩn?): " + md_escape(", ".join(res["not_found"][:10])))
+            if res["errors"]:
+                st.caption("Đầu vào hỏng: " + md_escape("; ".join(res["errors"][:5])))
+        except ApiError as e:
+            bar.empty()
+            show_api_error(e)
 
     with st.expander("Nhật ký các lần cào"):
         st.dataframe(store.fetch_log(), hide_index=True)
@@ -208,9 +275,11 @@ sel = st.session_state["last_ids"] if scope == "Lần cào gần nhất" and st.
 products = store.products(sel)
 price = store.price(sel)
 comm = store.commission(sel)
+current = store.current(sel)
 all_ids = store.products()["item_id"].tolist()
 colors = C.color_map(all_ids)
-names = {r.item_id: (r.product_name or f"SP {r.item_id}") for r in products.itertuples()}
+names = {r.item_id: (r.product_name or f"SP {r.item_id}") for r in current.itertuples()}
+names |= {r.item_id: (r.product_name or f"SP {r.item_id}") for r in products.itertuples()}
 has_data = not price.empty or not comm.empty
 
 
@@ -226,11 +295,53 @@ def need_data():
 
 
 # ------------------------------------------------------------------ ② Tổng quan
+CURRENT_CFG = {
+    "image_url": st.column_config.ImageColumn("Ảnh", width="small"),
+    "product_name": st.column_config.TextColumn("Sản phẩm", width="large"),
+    "shop_name": "Shop",
+    "cat_name": "Ngành hàng",
+    "price": st.column_config.NumberColumn("Giá hôm nay", format="localized"),
+    "total_rate_pct": st.column_config.NumberColumn("Tổng % HH", format="%.1f%%"),
+    "commission": st.column_config.NumberColumn("HH/đơn (₫)", format="localized"),
+    "is_capped": st.column_config.CheckboxColumn("Chạm trần?"),
+    "data_source": "Nguồn",
+    "fetched_at": "Lúc lấy",
+    "product_link": st.column_config.LinkColumn("Link", display_text="mở"),
+}
+
 with tabs[2]:
-    if price.empty:
+    if price.empty and not current.empty:
+        st.subheader("⚡ Giá & hoa hồng hôm nay")
+        order = [c for c in CURRENT_CFG if not (c == "image_url" and current["image_url"].isna().all())]
+        st.dataframe(current, hide_index=True, column_order=order, column_config=CURRENT_CFG)
+        st.info("Đây mới là giá **hôm nay**. Bấm **🚀 Cào lịch sử** ở tab ① để có thống kê, tín hiệu và cảnh báo.")
+    elif price.empty:
         need_data()
     else:
+        recent = st.select_slider("Cảnh báo trong bao nhiêu ngày gần nhất?", [3, 7, 14, 30], value=7, key="alert_days")
+        al = A.alerts(price, comm, products, current, recent_days=recent)
+        if al.empty:
+            st.success(f"🔔 Không có gì bất thường trong {recent} ngày gần nhất.")
+        else:
+            st.markdown(f"#### 🔔 {len(al)} cảnh báo trong {recent} ngày gần nhất")
+            for r in al.head(12).itertuples():
+                when = f" · {r.date:%d/%m}" if pd.notna(r.date) else ""
+                st.markdown(f"{r.level} **{md_escape(r.product_name)}** — {md_escape(r.message)}{when}")
+            if len(al) > 12:
+                with st.expander(f"Xem thêm {len(al) - 12} cảnh báo"):
+                    st.dataframe(al.iloc[12:], hide_index=True)
         ov = A.overview(price, comm, products)
+        if not current.empty:
+            live = current[["item_id", "price", "shop_name", "cat_name", "image_url"]].rename(
+                columns={"price": "live_price", "image_url": "live_image"})
+            ov = ov.merge(live, on="item_id", how="left")
+        else:
+            ov["live_price"] = ov["shop_name"] = ov["cat_name"] = ov["live_image"] = None
+        if not products.empty:
+            ov = ov.merge(products[["item_id", "image_url"]], on="item_id", how="left")
+            ov["image_url"] = ov["image_url"].fillna(ov["live_image"])
+        else:
+            ov["image_url"] = ov["live_image"]
         k = st.columns(5)
         k[0].metric("Số sản phẩm", len(ov))
         k[1].metric("🟢 Đang rẻ / gần đáy", int(ov["signal"].str.startswith("🟢").sum()))
@@ -240,12 +351,15 @@ with tabs[2]:
         if "last_commission_vnd" in ov:
             k[4].metric("Hoa hồng TB/đơn", vnd(ov["last_commission_vnd"].mean()))
         cfg = {
+            "image_url": st.column_config.ImageColumn("Ảnh", width="small"),
             "product_name": st.column_config.TextColumn("Sản phẩm", width="large", pinned=True),
             "signal": "Tín hiệu giá",
             "score": st.column_config.ProgressColumn("Điểm chọn SP", min_value=0, max_value=100, format="%.0f",
                                                      help="40% tiền HH/đơn + 30% đã bán + 20% giá ổn định + "
                                                           "10% đánh giá (so trong nhóm đang xem)"),
-            "current_price": st.column_config.NumberColumn("Giá hiện tại", format="localized"),
+            "current_price": st.column_config.NumberColumn("Giá (lịch sử, ngày cuối)", format="localized"),
+            "live_price": st.column_config.NumberColumn("Giá hôm nay ⚡", format="localized",
+                                                        help="Từ nút ⚡ ở tab ①. Trống = chưa lấy."),
             "min_price": st.column_config.NumberColumn("Thấp nhất", format="localized"),
             "max_price": st.column_config.NumberColumn("Cao nhất", format="localized"),
             "pct_days_higher": st.column_config.NumberColumn("% ngày đắt hơn hôm nay", format="%.0f%%"),
@@ -257,8 +371,17 @@ with tabs[2]:
             "last_total_rate_pct": st.column_config.NumberColumn("Tổng % HH", format="%.1f%%"),
             "last_commission_vnd": st.column_config.NumberColumn("HH/đơn (₫)", format="localized"),
             "sales": st.column_config.NumberColumn("Đã bán", format="localized"),
+            "shop_name": "Shop",
+            "cat_name": "Ngành hàng",
             "product_link": st.column_config.LinkColumn("Link", display_text="mở"),
         }
+        if ov["live_price"].isna().all():
+            cfg.pop("live_price")
+        if ov["shop_name"].isna().all():
+            for col in ("shop_name", "cat_name"):
+                cfg.pop(col)
+        if ov["image_url"].isna().all():
+            cfg.pop("image_url")
         st.dataframe(ov, hide_index=True, column_order=list(cfg), column_config=cfg)
         with st.expander("Cách đọc bảng này"):
             st.markdown("""
@@ -269,6 +392,8 @@ with tabs[2]:
 - **⚠ Giảm giá ảo**: số lần giá bị đẩy lên ≥10% rồi trong 14 ngày "giảm" về đúng giá cũ.
 - **⚠ Ngày giá gạch ảo**: số ngày "giá gốc" hiển thị cao hơn mọi mức giá bán thật trong 30 ngày trước.
 - **Điểm chọn SP** chỉ để xếp hạng *trong nhóm sản phẩm bạn đang xem*, không phải điểm tuyệt đối.
+- **Cảnh báo**: 🟢 giá đáy mới / giảm mạnh · 🔴 tăng mạnh · ⚠ vừa có "giảm giá ảo" ·
+  💰 % hoa hồng *người bán* đổi · ℹ giá hôm nay lệch ≥5% so với giá lịch sử gần nhất.
 """)
         if "last_total_rate_pct" in ov and ov["last_total_rate_pct"].notna().any():
             st.plotly_chart(C.scatter_price_commission(ov), config={"displayModeBar": False})
@@ -350,7 +475,10 @@ with tabs[3]:
 # ------------------------------------------------------------------ ④ Hoa hồng
 with tabs[4]:
     if comm.empty:
-        need_data() if not has_data else st.info("Lần cào này không lấy hoa hồng (chọn 'Giá + hoa hồng').")
+        if has_data:
+            st.info("Lần cào này không lấy hoa hồng (chọn 'Giá + hoa hồng').")
+        else:
+            need_data()
     else:
         item = pick_product("Chọn sản phẩm", "comm_pick", comm)
         dc = A.daily_commission(comm, item)
@@ -398,13 +526,61 @@ with tabs[5]:
                 st.dataframe(pd.DataFrame(rows), hide_index=True, column_config={
                     "Chênh lệch TB so với 7 ngày trước": st.column_config.NumberColumn(format="%+.1f%%")})
 
-# ------------------------------------------------------------------ ⑥ Xuất dữ liệu
+# ------------------------------------------------------------------ ⑥ Link affiliate
 with tabs[6]:
+    st.markdown("""
+Tạo **link affiliate chuẩn 2026** (dạng `s.shopee.vn/an_redir?...`). Mọi thứ làm **ngay trên máy**, không gọi API.
+
+- **affiliate_id**: dãy số trong trang Affiliate của bạn (không phải API key).
+- **sub_id** (tuỳ chọn): tối đa 5 "nhãn" để biết đơn đến từ đâu, vd *sub1 = kênh (fb, tiktok)*,
+  *sub2 = chiến dịch*. App tự bỏ ký tự không hợp lệ (dấu `-`, dấu cách, chữ có dấu).
+- Link sản phẩm được **làm sạch** (bỏ `?utm_...`), vì gắn UTM vào landing là vi phạm chính sách.
+""")
+    a1, a2 = st.columns([1, 2])
+    aff_id = a1.text_input("affiliate_id", key="aff_id", placeholder="vd 17312345678")
+    sub_cols = a2.columns(5)
+    subs = [sub_cols[i].text_input(f"sub{i + 1}", key=f"sub{i + 1}") for i in range(5)]
+    if any(subs):
+        st.caption(f"sub_id sẽ là: `{build_sub_id(subs) or '(trống)'}`")
+    known_links = pd.concat([products.get("product_link", pd.Series(dtype=object)),
+                             current.get("product_link", pd.Series(dtype=object))]).dropna().drop_duplicates()
+
+    def fill_links():
+        st.session_state["aff_links"] = "\n".join(known_links.tolist()[:200])
+
+    st.button(f"📋 Lấy link của {len(known_links)} sản phẩm đã cào", on_click=fill_links, disabled=known_links.empty)
+    links_text = st.text_area("Link sản phẩm (mỗi dòng 1 link)", height=160, key="aff_links",
+                              placeholder="https://shopee.vn/Ten-san-pham-i.123456.987654321")
+    if st.button("🔗 Tạo link", type="primary", disabled=not aff_id or not links_text.strip()):
+        out = []
+        for line in [x.strip() for x in links_text.splitlines() if x.strip()]:
+            try:
+                out.append({"Link gốc": line, "Link affiliate": build_affiliate_link(line, aff_id, subs), "Lỗi": ""})
+            except AffiliateError as e:
+                out.append({"Link gốc": line, "Link affiliate": "", "Lỗi": str(e)})
+        st.session_state["aff_out"] = pd.DataFrame(out)
+    aff_out = st.session_state.get("aff_out")
+    if aff_out is not None and not aff_out.empty:
+        n_ok = int((aff_out["Lỗi"] == "").sum())
+        if n_ok:
+            st.success(f"Tạo được {n_ok}/{len(aff_out)} link.")
+        else:
+            st.error("Không tạo được link nào.")
+        cols = ["Link gốc", "Link affiliate"] + (["Lỗi"] if (aff_out["Lỗi"] != "").any() else [])
+        st.dataframe(aff_out, hide_index=True, column_order=cols, column_config={
+            "Link affiliate": st.column_config.TextColumn(width="large")})
+        st.download_button("⬇️ Tải danh sách link (CSV)", to_csv_bytes(aff_out), file_name="link_affiliate.csv",
+                           mime="text/csv")
+        st.caption("Tip: bấm vào ô rồi Ctrl+C để chép một link. Mở thử 1 link trước khi đăng để chắc chắn đúng.")
+
+# ------------------------------------------------------------------ ⑦ Xuất dữ liệu
+with tabs[7]:
     if price.empty and comm.empty:
         need_data()
     else:
-        tables = build_tables(price, comm, products)
-        st.download_button("⬇️ Tải báo cáo Excel (7 sheet)", to_excel_bytes(tables),
+        al_all = A.alerts(price, comm, products, current, recent_days=st.session_state.get("alert_days", 7))
+        tables = build_tables(price, comm, products, current, al_all)
+        st.download_button(f"⬇️ Tải báo cáo Excel ({len(tables)} sheet)", to_excel_bytes(tables),
                            file_name="bao_cao_gia_hoa_hong.xlsx", type="primary",
                            mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
         c = st.columns(2)

@@ -21,6 +21,11 @@ from .utils import chunked, extract_item_id, is_short_link, resolve_short_link
 BASE_URL = "https://data.addlivetag.com"
 HISTORY_PATH = "/price-tracking/history.php"
 PRODUCT_OFFER_PATH = "/offers/product-offer.php"
+SHOP_PRODUCTS_PATH = "/offers/shop-products.php"
+BATCH_PATH = "/product-data/product-data-batch.php"
+
+MAX_BATCH_ITEMS = 100           # product-data-batch.php: tối đa 100 sản phẩm/request
+BATCH_ITEMS_PER_MINUTE = 2000   # đọc cache ~2.000 sản phẩm/phút (gọi nguồn ~300/phút, server tự chặn bằng max_api)
 
 MAX_ITEMS_PER_REQUEST = 50      # history.php: tối đa 50 sản phẩm/request
 MAX_POINTS_PER_RESPONSE = 20000  # trần 20.000 điểm/response
@@ -97,6 +102,7 @@ class AddLiveTagClient:
         self.max_retries = max_retries
         self.sleep = sleep
         self.throttle = _Throttle(items_per_minute, clock, sleep)
+        self.batch_throttle = _Throttle(BATCH_ITEMS_PER_MINUTE, clock, sleep)
 
     # ------------------------------------------------------------------ HTTP
     def _headers(self) -> dict:
@@ -232,3 +238,89 @@ class AddLiveTagClient:
         """Tìm sản phẩm có hoa hồng theo từ khóa (product-offer.php) để lấy item_id."""
         params = {"keyword": keyword, "page": page, "limit": max(1, min(50, limit)), "sortType": sort_type}
         return self._request("GET", PRODUCT_OFFER_PATH, params=params)
+
+    def shop_products(self, shop_id: int | str, *, page: int = 1, limit: int = 50, sort_type: int = 1) -> dict:
+        """Sản phẩm có hoa hồng của MỘT shop (shop-products.php). shopId bắt buộc, > 0."""
+        sid = int(str(shop_id).strip())
+        if sid <= 0:
+            raise ValueError("shopId phải là số dương")
+        params = {"shopId": sid, "page": page, "limit": max(1, min(50, limit)), "sortType": sort_type}
+        return self._request("GET", SHOP_PRODUCTS_PATH, params=params)
+
+    # ------------------------------------------------------- Giá HIỆN TẠI theo lô
+    def product_batch(self, item_ids: list[str], *, base_rate: float | None = None, cap: int | None = None,
+                      cache_only: bool = False, max_api: int | None = None) -> dict:
+        """Một request tới product-data-batch.php (≤ 100 sản phẩm)."""
+        if not item_ids:
+            raise ValueError("Cần ít nhất 1 item_id")
+        if len(item_ids) > MAX_BATCH_ITEMS:
+            raise ValueError(f"Tối đa {MAX_BATCH_ITEMS} sản phẩm/request")
+        body: dict = {"item_ids": list(item_ids)}
+        if base_rate is not None:
+            body["base_rate"] = base_rate
+        if cap is not None:
+            body["cap"] = int(cap)
+        if cache_only:
+            body["cache_only"] = 1
+        elif max_api is not None:
+            body["max_api"] = int(max(0, min(50, max_api)))
+        self.batch_throttle.wait_for(len(item_ids))
+        return self._request("POST", BATCH_PATH, json_body=body)
+
+    def product_batch_all(self, item_ids: Iterable[str], *, base_rate: float | None = None, cap: int | None = None,
+                          cache_only: bool = False, max_api: int = 20, max_rounds: int = 3, pause: float = 5,
+                          progress: Callable[[int, int], None] | None = None) -> dict:
+        """Lấy giá & hoa hồng HIỆN TẠI cho nhiều sản phẩm, theo đúng chiến lược tài liệu khuyên:
+
+        - lô 100 id/request, mỗi request chỉ cho gọi nguồn tối đa `max_api` sản phẩm;
+        - sản phẩm `stale` (bản cũ) / `skipped` (chưa kịp gọi nguồn) gom lại gửi vòng sau;
+        - gặp `limits.sourceRateLimited` hoặc `sourceCooldownSeconds > 0` thì DỪNG NGAY vòng quét
+          (sàn đang chặn, server tự nghỉ 120 giây) và trả về danh sách còn dở để thử lại sau.
+        """
+        ids = list(dict.fromkeys(str(i) for i in item_ids))
+        found: dict[str, dict] = {}
+        not_found: list[str] = []
+        errors: list[str] = []
+        pending = ids
+        cooldown = 0
+        responses = []
+        for rnd in range(max_rounds):
+            retry: list[str] = []
+            chunks = [list(c) for c in chunked(pending, MAX_BATCH_ITEMS)]
+            for k, chunk in enumerate(chunks):
+                resp = self.product_batch(chunk, base_rate=base_rate, cap=cap, cache_only=cache_only, max_api=max_api)
+                responses.append(resp)
+                for p in resp.get("products", []) or []:
+                    key = str(p.get("itemId") or p.get("input"))
+                    st = p.get("status")
+                    if st in ("success", "stale") and p.get("productInfo"):
+                        found[key] = p
+                    if st in ("stale", "skipped"):
+                        retry.append(key)
+                    elif st == "not_found":
+                        not_found.append(key)
+                    elif st == "error":
+                        errors.append(f"{p.get('input')}: {p.get('reason') or p.get('message') or 'đầu vào hỏng'}")
+                limits = resp.get("limits") or {}
+                if limits.get("sourceRateLimited") or (limits.get("sourceCooldownSeconds") or 0) > 0:
+                    cooldown = int(limits.get("sourceCooldownSeconds") or 120)
+                    for rest in chunks[k + 1:]:
+                        retry.extend(rest)
+                    break
+                if progress:
+                    progress(len(found), len(ids))
+            pending = list(dict.fromkeys(retry))
+            if not pending or cooldown or cache_only:
+                break
+            self.sleep(pause)  # rải request ra, đừng dồn dập
+        stale_left = [i for i in pending if i in found]
+        return {
+            "products": found,
+            "pending": [i for i in pending if i not in found],
+            "stale": stale_left,
+            "not_found": list(dict.fromkeys(not_found)),
+            "errors": errors,
+            "cooldown_seconds": cooldown,
+            "responses": responses,
+        }
+

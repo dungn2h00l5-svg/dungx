@@ -27,7 +27,9 @@ button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:tra
 
 /* header */
 .top{padding-top:calc(14px + env(safe-area-inset-top));padding-bottom:10px;display:grid;gap:12px}
-.tb{display:flex;align-items:baseline;justify-content:space-between;gap:12px}
+.tb{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.tbr{display:flex;align-items:center;gap:10px}
+claude-share{--claude-font-family:'Be Vietnam Pro',system-ui,sans-serif;--claude-radius:999px}
 h1{font-size:clamp(32px,7vw,44px);line-height:1.05;margin:0;font-weight:800;letter-spacing:-.02em}
 .search{display:flex;align-items:center;gap:10px;background:var(--chip);border-radius:14px;padding:0 14px;height:48px;color:var(--mut)}
 .search input{flex:1;border:0;background:none;font:inherit;font-size:16px;color:var(--ink);outline:none;height:100%;-webkit-appearance:none;appearance:none}
@@ -164,7 +166,7 @@ input[type=range]{width:100%;height:32px;margin:0;accent-color:var(--acc)}
 </head>
 <body>
 <header class="top band">
-  <div class="tb"><h1>Tạo dáng</h1><span class="mut" id="cnt">38 dáng chụp</span></div>
+  <div class="tb"><h1>Tạo dáng</h1><div class="tbr"><span class="mut" id="cnt">38 dáng chụp</span><claude-share></claude-share></div></div>
   <label class="search"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M15.5 15.5 21 21" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><input id="q" type="search" placeholder="Tìm dáng: ngồi, cặp đôi, biển…" autocomplete="off" aria-label="Tìm dáng"></label>
 </header>
 <section class="hero band" id="hero" aria-label="Dáng hôm nay"></section>
@@ -230,7 +232,7 @@ input[type=range]{width:100%;height:32px;margin:0;accent-color:var(--acc)}
 <div class="res" id="res" hidden>
   <div class="rin">
     <img id="rimg" alt="Ảnh vừa chụp">
-    <p>Trên điện thoại: nhấn giữ ảnh rồi chọn Lưu vào Ảnh.</p>
+    <p id="rnote">Bấm Lưu ảnh, hoặc nhấn giữ ảnh rồi chọn Lưu vào Ảnh.</p>
     <div class="btns"><button class="pri" id="rsave" type="button">Lưu ảnh</button><button class="sec" id="rback" type="button">Chụp lại</button></div>
   </div>
 </div>
@@ -586,7 +588,8 @@ function closeSheet(){
 /* ---------- camera ướm dáng ---------- */
 const camEl=$('cam'),vid=$('vid'),pic=$('pic'),gh=$('gh'),stage=$('stage');
 const cam={pose:null,facing:'user',stream:null,live:false,pic:false,x:50,y:54,sz:80,op:45,flip:false,grid:true};
-let picUrl=null;
+let picUrl=null,shotBlob=null,dl=null;
+if(window.claude&&window.claude.use) window.claude.use('downloads').then(d=>{dl=d}).catch(()=>{});
 function placeGhost(){
   gh.style.left=cam.x+'%';gh.style.top=cam.y+'%';gh.style.height=cam.sz+'%';
   gh.style.opacity=cam.op/100;
@@ -644,7 +647,8 @@ function shoot(){
   const x=c.getContext('2d');
   if(cam.facing=='user'){x.translate(c.width,0);x.scale(-1,1)}
   x.drawImage(vid,0,0,c.width,c.height);
-  $('rimg').src=c.toDataURL('image/jpeg',.92);$('res').hidden=false;$('rsave').focus();
+  shotBlob=null;c.toBlob(bl=>{shotBlob=bl},'image/jpeg',.92);
+  $('rimg').src=c.toDataURL('image/jpeg',.92);$('rnote').textContent='Bấm Lưu ảnh, hoặc nhấn giữ ảnh rồi chọn Lưu vào Ảnh.';$('res').hidden=false;$('rsave').focus();
 }
 gh.addEventListener('pointerdown',e=>{
   e.preventDefault();
@@ -672,8 +676,14 @@ $('file').addEventListener('change',e=>{
   stopStream();msg('');setShoot();e.target.value='';
 });
 $('rback').addEventListener('click',()=>{$('res').hidden=true});
-$('rsave').addEventListener('click',()=>{
-  const a=document.createElement('a');a.href=$('rimg').src;a.download='tao-dang-'+Date.now()+'.jpg';
+$('rsave').addEventListener('click',async()=>{
+  const name='tao-dang-'+Date.now()+'.jpg',note=$('rnote');
+  if(dl&&shotBlob){
+    try{await dl.save({filename:name,data:shotBlob});note.textContent='Đã gửi ảnh để lưu.'}
+    catch(err){note.textContent=err&&err.code=='declined'?'Bạn đã hủy lưu ảnh.':'Không lưu được ở đây. Nhấn giữ ảnh rồi chọn Lưu vào Ảnh.'}
+    return;
+  }
+  const a=document.createElement('a');a.href=$('rimg').src;a.download=name;
   document.body.appendChild(a);a.click();a.remove();
 });
 

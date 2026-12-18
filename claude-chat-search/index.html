@@ -1,0 +1,658 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tìm chat Claude</title>
+<meta name="claude:search" content="Công cụ tìm kiếm toàn văn trong lịch sử chat Claude, chạy trên file xuất dữ liệu (export). Thả file zip hoặc conversations.json vào trang, gõ từ khóa có dấu hay không dấu, gõ sai chính tả vẫn ra, lọc theo ngày, project và người nói, rồi xem nhanh cả cuộc chat với từ khóa được tô sáng. Giống một ô tìm kiếm kiểu Google cho các cuộc trò chuyện cũ: dải đầu màu đen, nền đá xám, điểm nhấn đỏ gạch.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#e7e4df,#171513);--ink:light-dark(#141210,#ede9e3);--panel:light-dark(#fff,#221f1c);--muted:light-dark(#5f5a54,#aaa39a);--line:light-dark(#d5d0c8,#37322d);--acc:light-dark(#c8371e,#ee6a4d);--mk:light-dark(#ffd6c8,#6e2b1c);--hd:light-dark(#141210,#0e0d0c);--hdInk:#ede9e3;--hdMuted:#b3aca3}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 "Be Vietnam Pro",system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;overflow-x:clip}
+body.lock{overflow:hidden}
+.band{padding-block:clamp(20px,3.5vw,44px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1100px;margin:0 auto}
+.top{background:var(--hd);color:var(--hdInk)}
+h1{font-size:clamp(32px,5vw,48px);line-height:1.05;margin:0 0 10px;font-weight:700}
+h2{font-size:24px;line-height:1.15;margin:0 0 12px}
+.lead{margin:0;max-width:62ch;color:#d6d0c8}
+.hrow{display:flex;flex-wrap:wrap;gap:16px;justify-content:space-between;align-items:flex-end}
+.acts{display:flex;gap:10px;flex-wrap:wrap}
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 16px;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--ink);font:inherit;font-size:15px;font-weight:500;cursor:pointer;text-decoration:none;white-space:nowrap}
+.btn:hover{border-color:var(--acc)}
+.btn.pri{background:var(--acc);border-color:var(--acc);color:#fff}
+.top .btn:not(.pri){background:transparent;color:var(--hdInk);border-color:#57504a}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.search{margin:24px 0 0}
+#q{width:100%;height:60px;font:inherit;font-size:20px;padding:0 18px;border-radius:10px;border:2px solid transparent;background:light-dark(#fff,#2a2622);color:var(--ink)}
+#q:focus{border-color:var(--acc);outline:none}
+.filters{display:flex;flex-wrap:wrap;gap:8px 32px;margin-top:12px;align-items:flex-end}
+.grp{display:flex;flex-wrap:wrap;gap:0 16px;align-items:center}
+.lab{width:100%;font-size:13px;color:var(--hdMuted)}
+.grp label{display:inline-flex;align-items:center;gap:8px;min-height:44px;cursor:pointer}
+input[type=checkbox]{width:20px;height:20px;accent-color:var(--acc);margin:0}
+input[type=checkbox]:disabled+span{opacity:.5}
+.row2{display:flex;flex-wrap:wrap;gap:10px 14px}
+.fld{display:flex;flex-direction:column;font-size:13px;color:var(--hdMuted);gap:2px}
+.fld input,.fld select{height:44px;font:inherit;font-size:16px;padding:0 10px;border-radius:8px;border:1px solid #57504a;background:light-dark(#fff,#2a2622);color:var(--ink)}
+.stats{margin:18px 0 0;font-size:14px;color:var(--hdMuted)}
+.status{margin:4px 0 0;font-size:14px;color:#ffb9a8;min-height:1.4em}
+.status.err{font-weight:700;color:#ff8e76}
+.sample{background:var(--acc);color:#fff;padding:10px max(5vw,16px);font-size:15px}
+.sample b{font-weight:700}
+.recent{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px}
+.recent:empty{display:none}
+.lab2{font-size:14px;color:var(--muted)}
+.chip{min-height:36px;padding:0 12px;border-radius:999px;border:1px solid var(--line);background:var(--panel);color:var(--ink);font:inherit;font-size:14px;cursor:pointer}
+.chip:hover{border-color:var(--acc)}
+.count{margin:0 0 12px;color:var(--muted)}
+.count button{margin-left:6px}
+.list{list-style:none;margin:0;padding:0;background:var(--panel);border-radius:12px;border:1px solid var(--line)}
+.list:empty{display:none}
+.it{padding:18px 20px;border-top:1px solid var(--line)}
+.it:first-child{border-top:0}
+.ttl{all:unset;cursor:pointer;font-size:19px;font-weight:700;line-height:1.3;color:var(--ink);overflow-wrap:anywhere}
+.ttl:hover{color:var(--acc);text-decoration:underline}
+.ttl:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.meta{margin:4px 0 8px;font-size:14px;color:var(--muted)}
+.sn{margin:6px 0;font-size:15.5px;overflow-wrap:anywhere}
+.who{display:inline-block;font-size:13px;font-weight:700;margin-right:8px;padding:1px 9px;border-radius:999px;background:var(--bg);color:var(--muted)}
+.who.h{background:var(--acc);color:#fff}
+mark{background:var(--mk);color:inherit;border-radius:3px;padding:0 1px}
+mark.cur{outline:2px solid var(--acc);outline-offset:1px}
+.ra{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.wide{width:100%;margin-top:12px}
+.help{background:var(--panel);border-top:1px solid var(--line)}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:32px}
+.steps{list-style:none;padding:0;margin:0;counter-reset:s}
+.steps li{counter-increment:s;position:relative;padding:4px 0 14px 46px}
+.steps li::before{content:counter(s);position:absolute;left:0;top:0;width:32px;height:32px;border-radius:50%;background:var(--acc);color:#fff;display:grid;place-items:center;font-weight:700;font-size:15px}
+.tips{margin:0;padding-left:20px}
+.tips li{margin-bottom:8px}
+.note{color:var(--muted);font-size:15px;margin:4px 0 0}
+code,kbd{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:14px;background:var(--bg);padding:1px 6px;border-radius:5px;overflow-wrap:anywhere}
+.drop{position:fixed;inset:0;z-index:30;background:rgb(200 55 30/.93);color:#fff;display:grid;place-items:center;font-size:24px;font-weight:700;padding:24px;text-align:center;pointer-events:none}
+.reader{position:fixed;inset:0;background:rgb(0 0 0/.45);display:flex;justify-content:flex-end;z-index:20}
+.rpanel{width:min(780px,100%);height:100%;background:var(--panel);display:flex;flex-direction:column}
+.rhead{padding:14px 20px 12px;border-bottom:1px solid var(--line)}
+.rtop{display:flex;gap:12px;align-items:flex-start;justify-content:space-between}
+.rtop h2{font-size:21px;margin:6px 0 0;overflow-wrap:anywhere}
+.rnav{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+#rPos{min-width:4.5em;text-align:center;font-size:14px;color:var(--muted)}
+.rbody{overflow:auto;padding:4px 20px 48px;flex:1}
+.msg{padding:14px 0;border-top:1px solid var(--line)}
+.msg:first-child{border-top:0}
+.msg .who{margin-bottom:6px}
+.txt{white-space:pre-wrap;overflow-wrap:anywhere;font-size:15.5px}
+.msg.h .txt{background:var(--bg);padding:10px 14px;border-radius:10px}
+details{margin-top:8px;font-size:14px}
+summary{cursor:pointer;color:var(--muted);min-height:32px}
+@media (prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+<header class="band top">
+ <div class="wrap">
+  <div class="hrow">
+   <div>
+    <h1>Tìm chat Claude</h1>
+    <p class="lead">Tìm trong toàn bộ nội dung chat, không chỉ tên chat. Gõ có dấu hay không dấu đều được, gõ sai một chữ vẫn ra. File của bạn chỉ được đọc trong trình duyệt này, không gửi đi đâu.</p>
+   </div>
+   <div class="acts">
+    <label class="btn pri" for="file" tabindex="0" id="fileBtn">Nạp file export</label>
+    <input type="file" id="file" accept=".zip,.json,application/zip,application/json" multiple hidden>
+    <button class="btn" id="clear" type="button">Xóa dữ liệu</button>
+   </div>
+  </div>
+  <form id="f" class="search" role="search">
+   <input id="q" type="search" placeholder="Gõ điều bạn nhớ, vd: sac qua dem, pivot, &quot;lợi thế so sánh&quot;" autocomplete="off" aria-label="Từ khóa tìm chat" enterkeyhint="search">
+  </form>
+  <div class="filters">
+   <div class="grp" role="group" aria-label="Tìm trong">
+    <span class="lab">Tìm trong</span>
+    <label><input type="checkbox" id="inTitle" checked><span>Tên chat</span></label>
+    <label><input type="checkbox" id="inMe" checked><span>Lời bạn</span></label>
+    <label><input type="checkbox" id="inAi" checked><span>Lời Claude</span></label>
+    <label><input type="checkbox" id="inFiles"><span>Tệp đính kèm</span></label>
+   </div>
+   <div class="grp" role="group" aria-label="Cách khớp">
+    <span class="lab">Cách khớp</span>
+    <label title="Gõ sai một hai chữ cái vẫn tìm ra"><input type="checkbox" id="fuzzy" checked><span>Gần đúng</span></label>
+    <label title="Chỉ khớp khi dấu giống hệt, vd “bán” không khớp “bạn”"><input type="checkbox" id="exact"><span>Đúng dấu</span></label>
+   </div>
+   <div class="row2">
+    <label class="fld">Từ ngày<input type="date" id="from"></label>
+    <label class="fld">Đến ngày<input type="date" id="to"></label>
+    <label class="fld" id="projWrap" hidden>Project<select id="proj"><option value="">Tất cả</option></select></label>
+    <label class="fld">Xếp theo<select id="sort"><option value="rel">Liên quan nhất</option><option value="new">Mới nhất</option><option value="old">Cũ nhất</option></select></label>
+   </div>
+  </div>
+  <p id="stats" class="stats"></p>
+  <p id="status" class="status" role="status" aria-live="polite"></p>
+ </div>
+</header>
+<div id="sample" class="sample" hidden>Đang xem <b>dữ liệu mẫu</b>: 7 chat bịa ra để bạn thử. Nạp file export của bạn để tìm chat thật (cách lấy file ở cuối trang).</div>
+<main class="band">
+ <div class="wrap">
+  <div id="recent" class="recent"></div>
+  <p id="count" class="count"></p>
+  <ol id="list" class="list"></ol>
+  <button id="more" class="btn wide" type="button" hidden>Xem thêm</button>
+ </div>
+</main>
+<section class="band help">
+ <div class="wrap cols">
+  <div>
+   <h2>Lấy dữ liệu thật của bạn</h2>
+   <ol class="steps">
+    <li>Mở <b>claude.ai trên máy tính</b> (trình duyệt hoặc app Claude Desktop). App điện thoại không xuất được.</li>
+    <li>Vào <b>Settings → Privacy → Export data</b>.</li>
+    <li>Claude gửi <b>email có link tải</b> về địa chỉ email của tài khoản. Link hết hạn sau 24 giờ và có thể chỉ dùng được một lần, nên tải ngay.</li>
+    <li>Kéo file <b>.zip</b> vừa tải thả vào trang này, không cần giải nén. Có nhiều file zip thì chọn tất cả một lượt.</li>
+   </ol>
+   <p class="note">Muốn có thêm chat mới: xuất lại và nạp file mới. Chat trùng được gộp, không bị nhân đôi. Dữ liệu được lưu trong trình duyệt này để lần sau mở là tìm được ngay; bấm “Xóa dữ liệu” để xóa.</p>
+  </div>
+  <div>
+   <h2>Mẹo gõ</h2>
+   <ul class="tips">
+    <li><code>sac qua dem</code>: chat phải có đủ các từ này (không cần nằm cùng một tin nhắn).</li>
+    <li><code>"lợi thế so sánh"</code>: trong ngoặc kép là tìm đúng cụm từ đứng liền nhau.</li>
+    <li><code>pin -xe</code>: dấu trừ trước từ là bỏ các chat có từ đó.</li>
+    <li>Từ ngắn 1–3 chữ cái (vd <code>ai</code>, <code>xe</code>) chỉ khớp nguyên từ, để không lẫn với “tai”, “hai”, “xem”.</li>
+    <li>Nhớ ý mà quên chữ? Thử từ đồng nghĩa, hoặc từ tiếng Anh, vì tên chat Claude tự đặt đôi khi bằng tiếng Anh.</li>
+    <li>Ô trống = xem tất cả chat theo ngày. Nhấn <kbd>/</kbd> để nhảy vào ô tìm, <kbd>Esc</kbd> để đóng phần xem nhanh.</li>
+   </ul>
+  </div>
+ </div>
+</section>
+<div id="drop" class="drop" hidden><div>Thả file export (.zip hoặc .json) vào đây</div></div>
+<div id="reader" class="reader" hidden role="dialog" aria-modal="true" aria-labelledby="rTitle">
+ <div class="rpanel">
+  <div class="rhead">
+   <div class="rtop"><h2 id="rTitle"></h2><button class="btn" id="rClose" type="button">Đóng</button></div>
+   <p id="rMeta" class="meta"></p>
+   <div class="rnav">
+    <button class="btn" id="rPrev" type="button">↑ Trước</button><span id="rPos"></span><button class="btn" id="rNext" type="button">Sau ↓</button>
+    <a id="rOpen" class="btn pri" target="_blank" rel="noopener">Mở trên Claude</a>
+    <button class="btn" id="rCopy" type="button">Sao chép link</button>
+   </div>
+  </div>
+  <div id="rBody" class="rbody"></div>
+ </div>
+</div>
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const reEsc=s=>s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
+const fold=s=>s.normalize('NFD').toLowerCase().replace(/[\u0300-\u036f]/g,'').replace(/đ/g,'d');
+const tick=()=>new Promise(r=>setTimeout(r,0));
+const num=n=>n.toLocaleString('vi-VN');
+const mb=n=>(n/1048576).toLocaleString('vi-VN',{maximumFractionDigits:1})+' MB';
+const dt=t=>t?new Date(t).toLocaleDateString('vi-VN',{day:'2-digit',month:'2-digit',year:'numeric'}):'không rõ ngày';
+const dtt=s=>{const t=Date.parse(s);return t?new Date(t).toLocaleString('vi-VN',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'}):''};
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const chatUrl=id=>'https://claude.ai/chat/'+encodeURIComponent(id);
+
+let DB=[],PROJ={},isSample=false,VOCAB=null,VMAP=null,NEARC=new Map(),last={res:[],M:[],exact:false,sc:{}},shown=30,NOID=0;
+
+function setStatus(t,err){const s=$('status');s.textContent=t||'';s.classList.toggle('err',!!err)}
+
+/* ---------- đọc file zip / json ---------- */
+async function inflate(d){
+  if(typeof DecompressionStream==='undefined') throw new Error('Trình duyệt này không tự giải nén được. Hãy giải nén file zip rồi chọn file conversations.json bên trong.');
+  const s=new Blob([d]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
+  return new Uint8Array(await new Response(s).arrayBuffer());
+}
+function readZip(u8){
+  const dv=new DataView(u8.buffer,u8.byteOffset,u8.byteLength),L=u8.length,td=new TextDecoder();
+  let e=-1;
+  for(let i=L-22;i>=Math.max(0,L-65557);i--){if(dv.getUint32(i,true)===0x06054b50){e=i;break}}
+  if(e<0) throw new Error('File zip bị hỏng hoặc chưa tải xong.');
+  let n=dv.getUint16(e+10,true),off=dv.getUint32(e+16,true);
+  if((off===0xffffffff||n===0xffff)&&e>=20&&dv.getUint32(e-20,true)===0x07064b50){
+    const z=Number(dv.getBigUint64(e-12,true));n=Number(dv.getBigUint64(z+32,true));off=Number(dv.getBigUint64(z+48,true));
+  }
+  const out=[];let p=off;
+  for(let k=0;k<n&&p+46<=L;k++){
+    if(dv.getUint32(p,true)!==0x02014b50) break;
+    const meth=dv.getUint16(p+10,true);let cs=dv.getUint32(p+20,true),us=dv.getUint32(p+24,true);
+    const nl=dv.getUint16(p+28,true),xl=dv.getUint16(p+30,true),cl=dv.getUint16(p+32,true);let lo=dv.getUint32(p+42,true);
+    const name=td.decode(u8.subarray(p+46,p+46+nl));
+    if(cs===0xffffffff||us===0xffffffff||lo===0xffffffff){
+      let q=p+46+nl;const end=q+xl;
+      while(q+4<=end){const id=dv.getUint16(q,true),sz=dv.getUint16(q+2,true);
+        if(id===1){let r=q+4;if(us===0xffffffff){us=Number(dv.getBigUint64(r,true));r+=8}if(cs===0xffffffff){cs=Number(dv.getBigUint64(r,true));r+=8}if(lo===0xffffffff)lo=Number(dv.getBigUint64(r,true))}
+        q+=4+sz}
+    }
+    if(!name.endsWith('/')&&!name.startsWith('__MACOSX/')) out.push({name,meth,cs,lo});
+    p+=46+nl+xl+cl;
+  }
+  return out.map(f=>({name:f.name,async bytes(){
+    const s=f.lo+30+dv.getUint16(f.lo+26,true)+dv.getUint16(f.lo+28,true),d=u8.subarray(s,s+f.cs);
+    if(f.meth===0) return d;
+    if(f.meth===8) return inflate(d);
+    throw new Error('Kiểu nén chưa hỗ trợ trong '+f.name);
+  }}));
+}
+function msgText(m){
+  const parts=[];
+  if(Array.isArray(m.content)){
+    for(const b of m.content){
+      if(!b||typeof b!=='object') continue;
+      if(b.type==='text'&&typeof b.text==='string') parts.push(b.text);
+      else if(b.type==='tool_use'&&b.input&&typeof b.input==='object'){
+        const i=b.input;
+        if(typeof i.title==='string') parts.push(i.title);
+        for(const k of ['content','file_text','new_str']) if(typeof i[k]==='string'){parts.push(i[k]);break}
+      }
+    }
+  }
+  if(!parts.length&&typeof m.text==='string') parts.push(m.text);
+  return parts.join('\n\n');
+}
+function filesText(m){
+  const out=[];
+  for(const a of (Array.isArray(m.attachments)?m.attachments:[])){if(!a)continue;if(a.file_name)out.push('['+a.file_name+']');if(typeof a.extracted_content==='string')out.push(a.extracted_content.slice(0,200000))}
+  for(const f of (Array.isArray(m.files)?m.files:[])){if(f&&f.file_name)out.push('['+f.file_name+']')}
+  return out.join('\n');
+}
+function toConv(c,projs){
+  const raw=Array.isArray(c.chat_messages)?c.chat_messages:Array.isArray(c.messages)?c.messages:[];
+  const msgs=raw.filter(Boolean).map(m=>({s:(m.sender==='human'||m.sender==='user'||m.role==='user')?'h':'a',t:msgText(m).normalize('NFC'),f:filesText(m).normalize('NFC'),d:String(m.created_at||'')}));
+  const pj=String(c.project_uuid||(c.project&&c.project.uuid)||'');
+  if(c.project&&c.project.uuid&&c.project.name) projs[c.project.uuid]=String(c.project.name);
+  return {id:String(c.uuid||c.id||('khong-id-'+(++NOID))),title:String(c.name||c.title||'').normalize('NFC'),cr:String(c.created_at||msgs[0]?.d||''),up:String(c.updated_at||c.created_at||''),pj,msgs};
+}
+function collect(j,out,projs){
+  if(Array.isArray(j)){for(const c of j) if(c&&typeof c==='object'){if(c.chat_messages||c.messages) out.push(toConv(c,projs))}}
+  else if(j&&typeof j==='object'){if(j.chat_messages||j.messages) out.push(toConv(j,projs));else if(Array.isArray(j.conversations)) collect(j.conversations,out,projs)}
+}
+function parseJSON(name,txt,convs,projs){
+  let j;
+  try{j=JSON.parse(txt)}catch(e){
+    try{j=txt.split('\n').filter(l=>l.trim()).map(l=>JSON.parse(l))}catch(_){return false}
+  }
+  if(/projects?\.json$/i.test(name)&&Array.isArray(j)){for(const p of j) if(p&&p.uuid&&p.name) projs[p.uuid]=String(p.name);return true}
+  const before=convs.length;collect(j,convs,projs);return convs.length>before;
+}
+async function ingest(name,u8,convs,projs,depth){
+  if(u8[0]===0x50&&u8[1]===0x4b){
+    for(const en of readZip(u8)){
+      if(/\.zip$/i.test(en.name)&&depth<2){setStatus('Đang mở '+en.name+'…');await ingest(en.name,await en.bytes(),convs,projs,depth+1);continue}
+      if(!/\.jsonl?$/i.test(en.name)) continue;
+      setStatus('Đang giải nén '+en.name+'…');await tick();
+      parseJSON(en.name,new TextDecoder().decode(await en.bytes()),convs,projs);
+    }
+  }else{
+    if(!parseJSON(name,new TextDecoder().decode(u8),convs,projs)&&!/projects?\.json$/i.test(name)) throw new Error(name+' không có chat nào đọc được.');
+  }
+}
+async function handleFiles(list){
+  const files=[...list];if(!files.length) return;
+  const convs=[],projs={};
+  try{
+    for(const file of files){setStatus('Đang đọc '+file.name+' ('+mb(file.size)+')…');await tick();await ingest(file.name,new Uint8Array(await file.arrayBuffer()),convs,projs,0)}
+  }catch(e){setStatus('Lỗi: '+e.message,true);return}
+  if(!convs.length){setStatus('Không thấy chat nào trong file. Hãy chọn file .zip tải từ email export, hoặc file conversations.json ở bên trong.',true);return}
+  if(isSample){DB=[];PROJ={};isSample=false;$('q').value=''}
+  const map=new Map(DB.map(c=>[c.id,c]));let added=0,upd=0;
+  for(const c of convs){const o=map.get(c.id);if(!o){map.set(c.id,c);added++}else if(c.msgs.length>o.msgs.length||(c.up>o.up&&c.msgs.length>=o.msgs.length)){map.set(c.id,c);upd++}}
+  Object.assign(PROJ,projs);DB=[...map.values()];
+  const saved=await save();
+  await indexAll();
+  setStatus('Đã nạp '+num(added)+' chat mới'+(upd?', cập nhật '+num(upd)+' chat':'')+'. Tổng '+num(DB.length)+' chat. '+(saved?'Đã lưu trong trình duyệt này, lần sau mở trang là tìm được ngay.':'Trình duyệt này không cho lưu, lần sau cần nạp lại file.'));
+  refresh();
+}
+
+/* ---------- lưu trong trình duyệt ---------- */
+function idb(){return new Promise((res,rej)=>{const r=indexedDB.open('claude-chat-search',1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)})}
+async function save(){
+  try{const db=await idb();await new Promise((res,rej)=>{const tx=db.transaction('kv','readwrite');tx.objectStore('kv').put({v:1,convs:DB.map(c=>({id:c.id,title:c.title,cr:c.cr,up:c.up,pj:c.pj,msgs:c.msgs})),projs:PROJ,at:Date.now()},'data');tx.oncomplete=res;tx.onerror=()=>rej(tx.error);tx.onabort=()=>rej(tx.error)});return true}catch(e){return false}
+}
+async function loadSaved(){try{const db=await idb();return await new Promise((res,rej)=>{const g=db.transaction('kv').objectStore('kv').get('data');g.onsuccess=()=>res(g.result||null);g.onerror=()=>rej(g.error)})}catch(e){return null}}
+async function wipe(){try{const db=await idb();await new Promise(res=>{const tx=db.transaction('kv','readwrite');tx.objectStore('kv').delete('data');tx.oncomplete=res;tx.onerror=res})}catch(e){}}
+
+/* ---------- lập chỉ mục ---------- */
+function buildIdx(c){
+  const P={h:[],a:[]},I={h:[],a:[]},O={h:[],a:[]},Ln={h:0,a:0},ff=[];
+  c.msgs.forEach((m,i)=>{const k=m.s==='h'?'h':'a',f=fold(m.t);P[k].push(f);I[k].push(i);O[k].push(Ln[k]);Ln[k]+=f.length+2;if(m.f)ff.push(fold(m.f))});
+  c.tf=fold(c.title);c.F={t:c.tf,h:P.h.join('\n\n'),a:P.a.join('\n\n'),f:ff.join('\n\n')};c.I=I;c.O=O;c.J=null;
+  c.t0=Date.parse(c.cr)||Date.parse(c.up)||0;c.t1=Date.parse(c.up)||c.t0;
+}
+function getJ(c){
+  if(!c.J){const P={h:[],a:[]},O={h:[],a:[]},Ln={h:0,a:0},ff=[];
+    c.msgs.forEach(m=>{const k=m.s==='h'?'h':'a';P[k].push(m.t);O[k].push(Ln[k]);Ln[k]+=m.t.length+2;if(m.f)ff.push(m.f)});
+    c.J={t:c.title,h:P.h.join('\n\n'),a:P.a.join('\n\n'),f:ff.join('\n\n')};c.OJ=O}
+  return c.J;
+}
+async function indexAll(){
+  VOCAB=null;VMAP=null;NEARC=new Map();
+  for(let i=0;i<DB.length;i++){buildIdx(DB[i]);if(i%150===149){setStatus('Đang lập chỉ mục '+num(i+1)+'/'+num(DB.length)+' chat…');await tick()}}
+}
+function ensureVocab(){
+  if(VMAP) return;
+  const m=new Map(),re=/[a-z0-9]{3,24}/g;
+  const add=s=>{re.lastIndex=0;let x;while((x=re.exec(s))){const w=x[0];m.set(w,(m.get(w)||0)+1)}};
+  for(const c of DB){add(c.F.t);add(c.F.h);add(c.F.a)}
+  VMAP=m;VOCAB=[...m.entries()];
+}
+function lev(a,b,k){
+  if(Math.abs(a.length-b.length)>k) return k+1;
+  let pp=null,pm=0,prev=Array.from({length:b.length+1},(_,i)=>i);
+  for(let i=1;i<=a.length;i++){const cur=[i];let mn=i;
+    for(let j=1;j<=b.length;j++){
+      let v=Math.min(prev[j]+1,cur[j-1]+1,prev[j-1]+(a[i-1]===b[j-1]?0:1));
+      if(pp&&j>1&&a[i-1]===b[j-2]&&a[i-2]===b[j-1]) v=Math.min(v,pp[j-2]+1);
+      cur.push(v);if(v<mn)mn=v}
+    if(mn>k&&pm>k-1) return k+1;
+    pp=prev;pm=mn;prev=cur}
+  return prev[b.length];
+}
+function near(t,k){
+  const key=t+'|'+k;if(NEARC.has(key)) return NEARC.get(key);
+  const out=[];
+  for(const [w,n] of VOCAB){if(w===t||Math.abs(w.length-t.length)>k) continue;const d=lev(t,w,k);if(d<=k) out.push([w,n,d])}
+  out.sort((a,b)=>a[2]-b[2]||b[1]-a[1]);
+  const r=out.slice(0,12).map(x=>x[0]);NEARC.set(key,r);return r;
+}
+
+/* ---------- tìm ---------- */
+function parseQ(q){
+  const inc=[],exc=[],re=/(-?)"([^"]*)"?|(\S+)/g;let m;
+  while((m=re.exec(q))){
+    let neg=false,raw,phrase=false;
+    if(m[2]!==undefined){neg=m[1]==='-';raw=m[2];phrase=true}
+    else{raw=m[3];if(raw.length>1&&raw[0]==='-'){neg=true;raw=raw.slice(1)}}
+    raw=raw.trim().normalize('NFC');if(!raw) continue;
+    (neg?exc:inc).push({raw,f:fold(raw),phrase});
+  }
+  return {inc,exc};
+}
+const canFuzz=t=>!t.phrase&&t.f.length>=5&&/^[a-z0-9]+$/.test(t.f);
+function matcher(t,exact,fz){
+  const short=!t.phrase&&t.f.length<=3;
+  let alts=exact?[t.raw.toLowerCase()]:[t.f],extra=[];
+  if(!exact&&fz&&canFuzz(t)&&(VMAP.get(t.f)||0)<2){extra=near(t.f,t.f.length>=8?2:1);alts=alts.concat(extra)}
+  const body=alts.map(reEsc).join('|');
+  const src=short?(exact?`(?<![\\p{L}\\p{N}])(?:${body})(?![\\p{L}\\p{N}])`:`(?<![a-z0-9])(?:${body})(?![a-z0-9])`):`(?:${body})`;
+  return {re:new RegExp(src,exact?'giu':'g'),t,extra};
+}
+function cnt(re,s,cap){if(!s) return 0;re.lastIndex=0;let n=0;while(re.exec(s)){if(++n>=cap) break}return n}
+function run(){
+  const {inc,exc}=parseQ($('q').value);
+  const sc={t:$('inTitle').checked,h:$('inMe').checked,a:$('inAi').checked,f:$('inFiles').checked};
+  const exact=$('exact').checked,fz=$('fuzzy').checked&&!exact;
+  if(fz&&inc.some(canFuzz)) ensureVocab();
+  const M=inc.map(t=>matcher(t,exact,fz)),X=exc.map(t=>matcher(t,exact,false));
+  const from=$('from').value?new Date($('from').value+'T00:00:00').getTime():-Infinity;
+  const to=$('to').value?new Date($('to').value+'T23:59:59.999').getTime():Infinity;
+  const pj=$('proj').value,now=Date.now();
+  let ph=null;
+  if(M.length>1) ph=new RegExp(inc.map(t=>reEsc(exact?t.raw.toLowerCase():t.f)).join('\\s+'),exact?'iu':'');
+  const res=[];
+  for(const c of DB){
+    if(c.t1<from||c.t0>to) continue;
+    if(pj&&(pj==='__none'?c.pj:c.pj!==pj)) continue;
+    const S=exact?getJ(c):c.F;
+    let score=0,ok=true;
+    for(const m of M){
+      const th=sc.t?cnt(m.re,S.t,3):0,hh=sc.h?cnt(m.re,S.h,60):0,ah=sc.a?cnt(m.re,S.a,60):0,fh=sc.f?cnt(m.re,S.f,60):0;
+      if(!(th+hh+ah+fh)){ok=false;break}
+      score+=10*Math.min(th,2)+3*Math.log2(1+hh)+1.5*Math.log2(1+ah)+Math.log2(1+fh);
+    }
+    if(!ok) continue;
+    if(X.some(m=>(sc.t&&cnt(m.re,S.t,1))||(sc.h&&cnt(m.re,S.h,1))||(sc.a&&cnt(m.re,S.a,1))||(sc.f&&cnt(m.re,S.f,1)))) continue;
+    if(ph&&((sc.t&&ph.test(S.t))||(sc.h&&ph.test(S.h))||(sc.a&&ph.test(S.a)))) score+=8;
+    score+=2*Math.exp(-(now-c.t1)/864e5/120);
+    res.push({c,score});
+  }
+  const s=$('sort').value;
+  if(s==='new'||(!M.length&&s==='rel')) res.sort((x,y)=>y.c.t1-x.c.t1);
+  else if(s==='old') res.sort((x,y)=>x.c.t0-y.c.t0);
+  else res.sort((x,y)=>y.score-x.score||y.c.t1-x.c.t1);
+  last={res,M,exact,sc,inc,exc};shown=30;
+  drawCount();render();
+}
+function drawCount(){
+  const {res,M,inc,exc}=last,el=$('count');
+  if(!DB.length){el.textContent='';return}
+  if(!M.length&&!exc.length){el.textContent=num(res.length)+' chat, mới nhất ở trên. Gõ từ khóa để lọc.';return}
+  if(!res.length){
+    let h='Không có chat nào khớp. Thử bỏ bớt từ, gõ không dấu, hoặc bật “Tệp đính kèm”.';
+    const sg=suggest(inc,exc);
+    if(sg) h+=' Có phải bạn muốn tìm <button type="button" class="chip" data-q="'+esc(sg)+'">'+esc(sg)+'</button>';
+    el.innerHTML=h;return;
+  }
+  const ex=M.filter(m=>m.extra.length).map(m=>'“'+esc(m.t.raw)+'” → '+m.extra.slice(0,5).map(esc).join(', '));
+  el.innerHTML=num(res.length)+' chat khớp.'+(ex.length?' Tính cả từ gần giống: '+ex.join('; ')+'.':'');
+}
+function suggest(inc,exc){
+  if(!inc.length||$('exact').checked) return '';
+  ensureVocab();let changed=false;
+  const w=inc.map(t=>{
+    if(!t.phrase&&t.f.length>=4&&/^[a-z0-9]+$/.test(t.f)&&!VMAP.get(t.f)){const r=near(t.f,t.f.length>=7?2:1);if(r.length){changed=true;return r[0]}}
+    return t.phrase?'"'+t.raw+'"':t.raw;
+  });
+  return changed?w.concat(exc.map(t=>'-'+t.raw)).join(' '):'';
+}
+
+/* ---------- tô sáng & đoạn trích ---------- */
+function foldMap(o){
+  const f=fold(o);if(f.length===o.length) return {f,map:null};
+  let s='';const map=[];
+  for(let i=0;i<o.length;i++){
+    const cc=o.charCodeAt(i),ch=(cc>=0xd800&&cc<0xdc00&&i+1<o.length)?o.slice(i,i+2):o[i];
+    const g=fold(ch);for(let k=0;k<g.length;k++) map.push(i);s+=g;if(ch.length===2) i++;
+  }
+  map.push(o.length);return {f:s,map};
+}
+function ranges(o){
+  const M=last.M;if(!M.length||!o) return {rg:[],k:0};
+  let s=o,map=null;if(!last.exact){const fm=foldMap(o);s=fm.f;map=fm.map}
+  const out=[];let k=0;
+  for(const m of M){m.re.lastIndex=0;let x,n=0;while((x=m.re.exec(s))&&n<800){n++;const a=x.index,b=a+x[0].length;out.push(map?[map[a],map[b]]:[a,b])}if(n)k++}
+  out.sort((p,q)=>p[0]-q[0]);
+  const mg=[];for(const r of out){const l=mg[mg.length-1];if(l&&r[0]<=l[1]) l[1]=Math.max(l[1],r[1]);else mg.push([r[0],r[1]])}
+  return {rg:mg,k};
+}
+function paint(o,rg,a=0,b=o.length){
+  let h='',p=a;
+  for(const [x,y] of rg){if(y<=p||x>=b) continue;const xs=Math.max(x,p),ys=Math.min(y,b);h+=esc(o.slice(p,xs))+'<mark>'+esc(o.slice(xs,ys))+'</mark>';p=ys}
+  return h+esc(o.slice(p,b));
+}
+const flat=h=>h.replace(/\s*\n+\s*/g,' ');
+function snip(o,rg){
+  const a0=rg[0][0];let a=Math.max(0,a0-70);
+  if(a>0){const sp=o.indexOf(' ',a);if(sp>=0&&sp<a0) a=sp+1}
+  let b=Math.min(o.length,a+260);
+  if(b<o.length){const sp=o.lastIndexOf(' ',b);if(sp>a0+20) b=sp}
+  return (a>0?'…':'')+flat(paint(o,rg,a,b))+(b<o.length?'…':'');
+}
+function bs(a,x){let lo=0,hi=a.length-1;while(lo<hi){const mid=(lo+hi+1)>>1;if(a[mid]<=x) lo=mid;else hi=mid-1}return lo}
+function hitMsgs(c){
+  const {M,sc,exact}=last,S=exact?getJ(c):c.F,O=exact?c.OJ:c.O,found=new Map();
+  for(const k of ['h','a']){
+    if(!sc[k]||!S[k]) continue;
+    M.forEach((m,mi)=>{m.re.lastIndex=0;let x,n=0;while((x=m.re.exec(S[k]))&&n<40){n++;const idx=c.I[k][bs(O[k],x.index)];if(!found.has(idx)) found.set(idx,new Set());found.get(idx).add(mi)}});
+  }
+  return [...found.entries()].map(([idx,set])=>({idx,k:set.size})).sort((p,q)=>q.k-p.k||(c.msgs[p.idx].s==='h'?0:1)-(c.msgs[q.idx].s==='h'?0:1)||p.idx-q.idx);
+}
+function snippets(c){
+  const {M,sc}=last,out=[];
+  if(!M.length){const m=c.msgs.find(m=>m.s==='h'&&m.t.trim());if(m) out.push({s:'h',html:esc(m.t.slice(0,200).replace(/\s+/g,' '))+(m.t.length>200?'…':'')});return out}
+  for(const h of hitMsgs(c).slice(0,3)){const m=c.msgs[h.idx],r=ranges(m.t);if(r.rg.length) out.push({s:m.s,html:snip(m.t,r.rg)})}
+  if(out.length<3&&sc.f){for(const m of c.msgs){if(!m.f) continue;const r=ranges(m.f);if(r.rg.length){out.push({s:'f',html:snip(m.f,r.rg)});if(out.length>=3) break}}}
+  return out;
+}
+const whoLabel=s=>s==='h'?'Bạn':s==='f'?'Tệp':'Claude';
+function card(r,i){
+  const c=r.c,link=isSample?'':chatUrl(c.id),p=c.pj&&PROJ[c.pj]?' · Project: '+esc(PROJ[c.pj]):'';
+  return '<li class="it"><button class="ttl" type="button" data-i="'+i+'">'+(c.title?paint(c.title,ranges(c.title).rg):'(Chat không có tên)')+'</button>'
+   +'<p class="meta">'+dt(c.t1)+' · '+num(c.msgs.length)+' tin nhắn'+p+'</p>'
+   +snippets(c).map(s=>'<p class="sn"><span class="who '+s.s+'">'+whoLabel(s.s)+'</span>'+s.html+'</p>').join('')
+   +'<div class="ra"><button class="btn" type="button" data-i="'+i+'">Xem nhanh</button>'
+   +(link?'<a class="btn" href="'+esc(link)+'" target="_blank" rel="noopener" data-open="1">Mở trên Claude</a><button class="btn" type="button" data-copy="'+esc(link)+'">Sao chép link</button>':'<span class="meta">Chat mẫu, không có link thật</span>')
+   +'</div></li>';
+}
+function render(){
+  const {res}=last;
+  $('list').innerHTML=res.slice(0,shown).map(card).join('');
+  $('more').hidden=res.length<=shown;
+  $('more').textContent='Xem thêm ('+num(res.length-shown)+' chat nữa)';
+}
+
+/* ---------- xem nhanh ---------- */
+let rc=null,marks=[],mi=-1,opener=null;
+function openReader(i,btn){
+  const c=last.res[i]&&last.res[i].c;if(!c) return;
+  rc=c;opener=btn||null;pushRecent($('q').value);
+  $('rTitle').innerHTML=c.title?paint(c.title,ranges(c.title).rg):'(Chat không có tên)';
+  $('rMeta').textContent=dt(c.t0)+' → '+dt(c.t1)+' · '+num(c.msgs.length)+' tin nhắn'+(c.pj&&PROJ[c.pj]?' · Project: '+PROJ[c.pj]:'');
+  const link=isSample?'':chatUrl(c.id);
+  $('rOpen').hidden=!link;$('rCopy').hidden=!link;if(link) $('rOpen').href=link;
+  $('rBody').innerHTML=c.msgs.map(m=>{
+    const fx=m.f?m.f.slice(0,30000):'';
+    return '<article class="msg '+m.s+'"><span class="who '+m.s+'">'+whoLabel(m.s)+'</span><span class="meta"> '+esc(dtt(m.d))+'</span>'
+     +'<div class="txt">'+(m.t?paint(m.t,ranges(m.t).rg):'<i>(không có chữ)</i>')+'</div>'
+     +(fx?'<details><summary>Tệp đính kèm</summary><div class="txt">'+paint(fx,ranges(fx).rg)+'</div></details>':'')+'</article>';
+  }).join('')||'<p class="meta">Chat này không có tin nhắn.</p>';
+  marks=[...$('rBody').querySelectorAll('mark')];mi=-1;
+  $('reader').hidden=false;document.body.classList.add('lock');
+  $('rPrev').disabled=$('rNext').disabled=!marks.length;
+  if(marks.length) go(1);else{$('rPos').textContent='';$('rBody').scrollTop=0}
+  $('rClose').focus();
+}
+function go(d){
+  if(!marks.length) return;
+  if(mi>=0) marks[mi].classList.remove('cur');
+  mi=(mi+d+marks.length)%marks.length;
+  const el=marks[mi];el.classList.add('cur');
+  const det=el.closest('details');if(det) det.open=true;
+  el.scrollIntoView({block:'center',behavior:reduce?'auto':'smooth'});
+  $('rPos').textContent=(mi+1)+'/'+marks.length;
+}
+function closeReader(){$('reader').hidden=true;document.body.classList.remove('lock');rc=null;if(opener&&document.contains(opener)) opener.focus()}
+
+/* ---------- tìm gần đây ---------- */
+const RK='ccs.recent';
+function getRecent(){try{return JSON.parse(localStorage.getItem(RK)||'[]')}catch(e){return []}}
+function pushRecent(q){q=q.trim();if(!q||isSample) return;let r=getRecent().filter(x=>x!==q);r.unshift(q);r=r.slice(0,8);try{localStorage.setItem(RK,JSON.stringify(r))}catch(e){}drawRecent()}
+function drawRecent(){const r=getRecent();$('recent').innerHTML=r.length&&!isSample?'<span class="lab2">Tìm gần đây:</span>'+r.map(x=>'<button type="button" class="chip" data-q="'+esc(x)+'">'+esc(x)+'</button>').join(''):''}
+
+async function copy(t,btn){
+  const o=btn.textContent;
+  try{await navigator.clipboard.writeText(t);btn.textContent='Đã chép'}catch(e){btn.textContent='Không chép được';setStatus('Link: '+t)}
+  setTimeout(()=>btn.textContent=o,1600);
+}
+
+/* ---------- tổng quan ---------- */
+function refresh(){
+  $('sample').hidden=!isSample;
+  let n=0,mn=Infinity,mx=0;for(const c of DB){n+=c.msgs.length;if(c.t0&&c.t0<mn) mn=c.t0;if(c.t1>mx) mx=c.t1}
+  $('stats').textContent=DB.length?num(DB.length)+' chat · '+num(n)+' tin nhắn · từ '+dt(mn===Infinity?0:mn)+' đến '+dt(mx)+(isSample?' (dữ liệu mẫu)':''):'Chưa có dữ liệu.';
+  const used=[...new Set(DB.map(c=>c.pj).filter(Boolean))].map(u=>[u,PROJ[u]||'Project không tên']).sort((a,b)=>a[1].localeCompare(b[1],'vi'));
+  const cur=$('proj').value;
+  $('proj').innerHTML='<option value="">Tất cả</option><option value="__none">Ngoài project</option>'+used.map(([u,nm])=>'<option value="'+esc(u)+'">'+esc(nm)+'</option>').join('');
+  $('proj').value=used.some(x=>x[0]===cur)||cur==='__none'?cur:'';
+  $('projWrap').hidden=!used.length;
+  drawRecent();run();
+}
+function sampleData(){
+  const C=(id,title,cr,up,msgs)=>({id,title,cr,up,pj:'',msgs:msgs.map(([s,t,d,f])=>({s,t,d,f:f||''}))});
+  return [
+    C('mau-1','Overnight EV charging battery concerns','2026-11-02T22:10:00Z','2026-11-02T22:25:00Z',[
+      ['h','Xe máy điện của mình sạc qua đêm có hại pin không? Mình hay cắm sạc lúc 11 giờ tối rồi để đến sáng.','2026-11-02T22:10:00Z'],
+      ['a','Giả định: bạn dùng bộ sạc đi kèm xe. Bộ sạc chính hãng thường tự ngắt khi pin đầy, nên sạc qua đêm thường không làm hỏng pin. Nên để xe chỗ thoáng, tránh cắm sạc ngay khi pin còn nóng sau khi vừa chạy xa, và không dùng bộ sạc trôi nổi.','2026-11-02T22:11:00Z'],
+      ['h','Vậy có nên rút sạc khi pin được khoảng 80% không?','2026-11-02T22:20:00Z'],
+      ['a','Nếu tiện thì dừng ở khoảng 80% giúp pin bền hơn một chút, nhưng không bắt buộc. Quan trọng hơn là đừng để pin cạn về 0% thường xuyên.','2026-11-02T22:21:00Z']]),
+    C('mau-2','Ôn tập Kinh doanh quốc tế chương 3','2026-10-20T13:00:00Z','2026-10-21T09:40:00Z',[
+      ['h','Giải thích lợi thế so sánh của Ricardo bằng ví dụ dễ hiểu giúp mình','2026-10-20T13:00:00Z'],
+      ['a','Lợi thế so sánh (comparative advantage): một nước nên chuyên làm thứ mà nó bỏ ra “ít cái giá phải bỏ qua” nhất, kể cả khi nước kia giỏi hơn ở mọi thứ. Ví dụ: Việt Nam và Nhật cùng làm gạo và ô tô...','2026-10-20T13:01:00Z'],
+      ['h','Lợi thế tuyệt đối khác lợi thế so sánh chỗ nào? Cho mình 5 câu trắc nghiệm luôn','2026-10-21T09:35:00Z'],
+      ['a','Lợi thế tuyệt đối: làm ra một món tốn ít nguồn lực hơn nước kia. Lợi thế so sánh: chi phí cơ hội thấp hơn. Câu 1: ...','2026-10-21T09:36:00Z']]),
+    C('mau-3','Đọc báo cáo thường niên: biên lợi nhuận gộp','2026-09-14T08:00:00Z','2026-09-14T08:30:00Z',[
+      ['h','Biên lợi nhuận gộp giảm từ 42% xuống 39% thì nói lên điều gì? Mình đang đọc báo cáo thường niên của một công ty sữa','2026-09-14T08:00:00Z'],
+      ['a','Biên lợi nhuận gộp (gross margin) = lợi nhuận gộp ÷ doanh thu. Giảm 3 điểm % thường do giá nguyên liệu đầu vào tăng, giảm giá bán, hoặc bán nhiều sản phẩm lãi thấp hơn. Bạn xem thêm phần thuyết minh về giá vốn hàng bán.','2026-09-14T08:02:00Z']]),
+    C('mau-4','Slide thuyết trình FDI vào Việt Nam','2026-08-05T15:00:00Z','2026-08-06T10:00:00Z',[
+      ['h','Làm giúp mình dàn ý 10 slide về dòng vốn FDI vào Việt Nam, nhóm mình thuyết trình 15 phút','2026-08-05T15:00:00Z','[de_cuong_FDI.docx]\nĐề cương: 1. Khái niệm FDI (vốn đầu tư trực tiếp nước ngoài) 2. Xu hướng 10 năm 3. Ngành thu hút nhiều vốn 4. Tác động tới việc làm'],
+      ['a','Dàn ý 10 slide: 1) Mở đầu bằng một con số gây chú ý; 2) FDI là gì; 3) Xu hướng theo năm; 4) Top ngành; 5) Top địa phương; ...','2026-08-05T15:02:00Z']]),
+    C('mau-5','Meat clumping while braising','2026-07-12T11:00:00Z','2026-07-12T11:15:00Z',[
+      ['h','Thịt kho bị dính vào nhau thành từng cục, không phải dính nồi, làm sao cho miếng thịt rời ra?','2026-07-12T11:00:00Z'],
+      ['a','Giả định: các miếng thịt dính vào nhau, không phải dính đáy nồi. Nguyên nhân hay gặp: cho thịt vào khi nồi chưa đủ nóng và đảo quá sớm. Cách khắc phục: chần sơ thịt, để ráo, xếp một lớp, chờ mặt dưới se lại rồi mới đảo.','2026-07-12T11:02:00Z']]),
+    C('mau-6','Email xin thực tập marketing','2026-06-01T02:00:00Z','2026-06-01T02:20:00Z',[
+      ['h','Viết giúp mình email xin thực tập vị trí marketing ở một công ty logistics, giọng lịch sự nhưng không cứng','2026-06-01T02:00:00Z'],
+      ['a','Tiêu đề: Ứng tuyển Thực tập sinh Marketing – Sinh viên năm 3\nKính gửi anh/chị phụ trách tuyển dụng, ...','2026-06-01T02:01:00Z'],
+      ['h','Thêm một câu nói mình từng làm chiến dịch marketng cho câu lạc bộ','2026-06-01T02:15:00Z'],
+      ['a','Bạn có thể thêm: “Em từng phụ trách một chiến dịch marketing cho câu lạc bộ, tăng lượt theo dõi trang từ 800 lên 2.000 trong 6 tuần.” (thay số liệu bằng số thật của bạn)','2026-06-01T02:16:00Z']]),
+    C('mau-7','Pivot table doanh thu theo tháng','2026-05-03T07:00:00Z','2026-05-03T07:10:00Z',[
+      ['h','Làm sao tạo pivot table tổng doanh thu theo tháng trong Excel?','2026-05-03T07:00:00Z'],
+      ['a','Bước 1: bấm vào một ô trong bảng dữ liệu. Bước 2: Insert → PivotTable. Bước 3: kéo cột Ngày vào Rows, chuột phải → Group → Months. Bước 4: kéo Doanh thu vào Values.','2026-05-03T07:01:00Z']])
+  ];
+}
+
+/* ---------- sự kiện ---------- */
+let tmr=0,rtmr=0;
+$('q').addEventListener('input',()=>{clearTimeout(tmr);tmr=setTimeout(run,180);clearTimeout(rtmr);rtmr=setTimeout(()=>{if(last.res.length) pushRecent($('q').value)},2500)});
+$('f').addEventListener('submit',e=>{e.preventDefault();clearTimeout(tmr);run();pushRecent($('q').value)});
+for(const id of ['inTitle','inMe','inAi','inFiles','fuzzy','from','to','proj','sort']) $(id).addEventListener('change',run);
+$('exact').addEventListener('change',()=>{$('fuzzy').disabled=$('exact').checked;run()});
+$('more').addEventListener('click',()=>{shown+=30;render()});
+$('file').addEventListener('change',e=>{handleFiles(e.target.files);e.target.value=''});
+$('fileBtn').addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();$('file').click()}});
+document.addEventListener('click',e=>{
+  const t=e.target.closest('button,a');if(!t) return;
+  if(t.dataset.q!==undefined){$('q').value=t.dataset.q;run();$('q').focus();return}
+  if(t.dataset.copy){copy(t.dataset.copy,t);return}
+  if(t.dataset.open){pushRecent($('q').value);return}
+  if(t.dataset.i!==undefined&&t.closest('#list')){openReader(+t.dataset.i,t)}
+});
+$('rClose').addEventListener('click',closeReader);
+$('reader').addEventListener('click',e=>{if(e.target===$('reader')) closeReader()});
+$('rPrev').addEventListener('click',()=>go(-1));
+$('rNext').addEventListener('click',()=>go(1));
+$('rCopy').addEventListener('click',e=>{if(rc) copy(chatUrl(rc.id),e.currentTarget)});
+addEventListener('keydown',e=>{
+  if(!$('reader').hidden){if(e.key==='Escape') closeReader();else if(e.key==='Enter'&&e.target.tagName!=='BUTTON'&&e.target.tagName!=='A') go(e.shiftKey?-1:1);return}
+  if(e.key==='/'&&!/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)){e.preventDefault();$('q').focus()}
+});
+let armed=0;
+$('clear').addEventListener('click',async e=>{
+  const b=e.currentTarget;
+  if(!armed){armed=setTimeout(()=>{armed=0;b.textContent='Xóa dữ liệu'},4000);b.textContent='Bấm lần nữa để xóa';return}
+  clearTimeout(armed);armed=0;b.textContent='Xóa dữ liệu';
+  await wipe();try{localStorage.removeItem(RK)}catch(_){}
+  DB=sampleData();PROJ={};isSample=true;await indexAll();$('q').value='';
+  setStatus('Đã xóa dữ liệu khỏi trình duyệt này. Đang hiện lại dữ liệu mẫu.');refresh();
+});
+let dc=0;
+const hasFiles=e=>e.dataTransfer&&[...e.dataTransfer.types].includes('Files');
+addEventListener('dragenter',e=>{if(hasFiles(e)){dc++;$('drop').hidden=false;e.preventDefault()}});
+addEventListener('dragover',e=>{if(hasFiles(e)) e.preventDefault()});
+addEventListener('dragleave',()=>{if(--dc<=0){dc=0;$('drop').hidden=true}});
+addEventListener('drop',e=>{e.preventDefault();dc=0;$('drop').hidden=true;if(e.dataTransfer&&e.dataTransfer.files.length) handleFiles(e.dataTransfer.files)});
+addEventListener('claude:export',e=>e.detail.setRows('#list',last.res.map(r=>({'Tên chat':r.c.title,'Cập nhật':dt(r.c.t1),'Số tin nhắn':String(r.c.msgs.length),'Link':isSample?'':chatUrl(r.c.id)}))));
+
+(async()=>{
+  setStatus('Đang mở dữ liệu đã lưu…');
+  const s=await loadSaved();
+  if(s&&Array.isArray(s.convs)&&s.convs.length){
+    DB=s.convs;PROJ=s.projs||{};isSample=false;await indexAll();
+    setStatus('Đã mở '+num(DB.length)+' chat lưu ngày '+dt(s.at)+'. Nạp file export mới để cập nhật.');
+  }else{
+    DB=sampleData();isSample=true;await indexAll();setStatus('');
+    if(!$('q').value) $('q').value='sac qua dem';
+  }
+  refresh();
+})();
+}
+</script>
+<script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('input,textarea,select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
+</body>
+</html>

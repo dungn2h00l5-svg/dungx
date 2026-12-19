@@ -75,7 +75,8 @@ mark.cur{outline:2px solid var(--acc);outline-offset:1px}
 .steps li::before{content:counter(s);position:absolute;left:0;top:0;width:32px;height:32px;border-radius:50%;background:var(--acc);color:#fff;display:grid;place-items:center;font-weight:700;font-size:15px}
 .tips{margin:0;padding-left:20px}
 .tips li{margin-bottom:8px}
-.note{color:var(--muted);font-size:15px;margin:4px 0 0}
+.note{color:var(--muted);font-size:15px;margin:4px 0 8px}
+.help a{color:var(--acc);font-weight:500}
 code,kbd{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:14px;background:var(--bg);padding:1px 6px;border-radius:5px;overflow-wrap:anywhere}
 .drop{position:fixed;inset:0;z-index:30;background:rgb(200 55 30/.93);color:#fff;display:grid;place-items:center;font-size:24px;font-weight:700;padding:24px;text-align:center;pointer-events:none}
 .reader{position:fixed;inset:0;background:rgb(0 0 0/.45);display:flex;justify-content:flex-end;z-index:20}
@@ -151,11 +152,12 @@ summary{cursor:pointer;color:var(--muted);min-height:32px}
   <div>
    <h2>Lấy dữ liệu thật của bạn</h2>
    <ol class="steps">
-    <li>Mở <b>claude.ai trên máy tính</b> (trình duyệt hoặc app Claude Desktop). App điện thoại không xuất được.</li>
-    <li>Vào <b>Settings → Privacy → Export data</b>.</li>
-    <li>Claude gửi <b>email có link tải</b> về địa chỉ email của tài khoản. Link hết hạn sau 24 giờ và có thể chỉ dùng được một lần, nên tải ngay.</li>
-    <li>Kéo file <b>.zip</b> vừa tải thả vào trang này, không cần giải nén. Có nhiều file zip thì chọn tất cả một lượt.</li>
+    <li>Dùng <b>máy tính</b>: trình duyệt hoặc app Claude Desktop. App Claude trên điện thoại không có nút xuất dữ liệu.</li>
+    <li>Mở thẳng trang <a href="https://claude.ai/settings/data-privacy-controls" target="_blank" rel="noopener">Settings → Privacy</a> (claude.ai/settings/data-privacy-controls) rồi bấm <b>Export data</b>.</li>
+    <li>Chờ <b>email có link tải</b>, gửi về email của tài khoản. Email chỉ đến sau khi bạn bấm Export data; chưa thấy thì tìm trong tab Cập nhật, Quảng cáo hoặc Spam. Link hết hạn sau 24 giờ, có thể chỉ dùng được một lần, và phải đăng nhập Claude mới tải được.</li>
+    <li>Kéo file <b>.zip</b> vừa tải thả vào trang này, hoặc bấm “Nạp file export” để chọn. Không cần giải nén. Có nhiều file zip thì chọn tất cả một lượt.</li>
    </ol>
+   <p class="note">Không thấy nút Export data dù đang dùng máy tính? Nếu tài khoản thuộc gói Team hoặc Enterprise (do trường hay công ty cấp), chủ tổ chức phải bật quyền cho thành viên tự xuất dữ liệu thì mới có nút.</p>
    <p class="note">Muốn có thêm chat mới: xuất lại và nạp file mới. Chat trùng được gộp, không bị nhân đôi. Dữ liệu được lưu trong trình duyệt này để lần sau mở là tìm được ngay; bấm “Xóa dữ liệu” để xóa.</p>
   </div>
   <div>

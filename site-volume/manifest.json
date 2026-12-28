@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Âm lượng từng tab",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "Mỗi tab một thanh kéo âm lượng riêng, kể cả khi nhiều tab cùng mở một trang.",
   "minimum_chrome_version": "123",
   "permissions": ["storage", "scripting", "favicon"],

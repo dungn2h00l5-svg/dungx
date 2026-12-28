@@ -1,6 +1,5 @@
 // Decides which level a page starts at, since only this script can see the
-// other tabs. Also shows the level on the toolbar icon, so a quiet tab never
-// leaves the user wondering why.
+// other tabs, and keeps the number on the toolbar icon up to date.
 importScripts('site.js');
 
 // -------------------------------------------------------------------- levels
@@ -40,28 +39,56 @@ chrome.tabs.onRemoved.addListener(async (closedId) => {
   chrome.storage.session.remove(keys.filter((key) => key.split(' ')[1] === `${closedId}`));
 });
 
-// --------------------------------------------------------------------- badge
+// ---------------------------------------------------------- number on the icon
 
-chrome.action.setBadgeBackgroundColor({ color: '#3c4043' });
+chrome.action.setBadgeBackgroundColor({ color: '#3f6ee8' });
 chrome.action.setBadgeTextColor({ color: '#ffffff' });
 
-async function showBadge({ id: tabId, url }) {
+/** Pages without a level are the ones out of our reach, like chrome://settings. */
+async function showNumber({ id: tabId, url }) {
   const key = tabKey('level', tabId, siteOf(url));
-  const { level, muted } = (await chrome.storage.session.get(key))[key] ?? FULL;
-  const text = muted ? 'Tắt' : level < 100 ? `${level}%` : '';
+  const value = (await chrome.storage.session.get(key))[key];
+  const text = value ? numberFor(value) : '';
   await chrome.action.setBadgeText({ tabId, text }).catch(() => {}); // tab already closed
+}
+
+function numberFor({ level, muted }) {
+  if (muted) return 'Tắt';
+  return level === 100 ? '100' : `${level}%`; // "100%" is too wide, Chrome cuts off its ends
 }
 
 chrome.tabs.onUpdated.addListener((tabId, change, tab) => {
   if (change.audible) {
     chrome.storage.session.set({ [tabKey('heard', tabId, siteOf(tab.url))]: true });
   }
-  if (change.status) showBadge(tab);
+  if (change.status) showNumber(tab);
 });
 
 chrome.storage.session.onChanged.addListener((changes) => {
   for (const key of Object.keys(changes)) {
     const [kind, tabId] = key.split(' ');
-    if (kind === 'level') chrome.tabs.get(Number(tabId)).then(showBadge, () => {});
+    if (kind === 'level') chrome.tabs.get(Number(tabId)).then(showNumber, () => {});
   }
 });
+
+// ------------------------------------------------------- tabs that were first
+
+/**
+ * Tabs that were open before the extension was installed, updated or switched
+ * on do not have its scripts yet. Once loaded, the scripts ask for a level and
+ * the number appears. chrome.storage.session is empty at each of those moments.
+ */
+async function wakeOpenTabs() {
+  if ((await chrome.storage.session.get('awake')).awake) return;
+  await chrome.storage.session.set({ awake: true });
+  for (const { id: tabId, status } of await chrome.tabs.query({ discarded: false })) {
+    if (status === 'unloaded') continue; // gets them by itself when it loads
+    const target = { tabId, allFrames: true };
+    for (const { js, world } of chrome.runtime.getManifest().content_scripts) {
+      chrome.scripting
+        .executeScript({ target, files: js, world, injectImmediately: true })
+        .catch(() => {}); // pages Chrome keeps closed to extensions, e.g. its web store
+    }
+  }
+}
+wakeOpenTabs();

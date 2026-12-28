@@ -10,7 +10,7 @@ Tiện ích (extension) cho **Chrome**: mỗi tab có một **thanh kéo âm lư
 2. Mở `chrome://extensions` (Edge: `edge://extensions`).
 3. Bật **Chế độ dành cho nhà phát triển** (*Developer mode*) ở góc trên bên phải.
 4. Bấm **Tải tiện ích đã giải nén** (*Load unpacked*), chọn thư mục `site-volume`.
-5. Bấm biểu tượng mảnh ghép trên thanh công cụ, ghim **Âm lượng từng tab** để tiện bấm.
+5. Bấm biểu tượng mảnh ghép trên thanh công cụ, ghim **Âm lượng từng tab** để lúc nào cũng thấy con số.
 
 Cần Chrome bản 123 trở lên. Trang nào đang mở sẵn từ trước khi cài mà kéo không ăn thì tải lại trang đó (F5) một lần.
 
@@ -18,10 +18,12 @@ Cần Chrome bản 123 trở lên. Trang nào đang mở sẵn từ trước khi
 
 ## Cách dùng
 
+- **Con số trên biểu tượng** là mức của tab đang xem: `31%`, `100` (chưa vặn nhỏ) hoặc `Tắt`. Mở trang nào cũng thấy ngay, không cần bấm. Riêng `100` không ghi dấu % vì Chrome chỉ chừa chỗ cho khoảng ba ký tự.
 - Bấm biểu tượng, **kéo thanh** của tab muốn chỉnh. Tiếng đổi ngay khi đang kéo.
 - Mục **Tab khác** hiện những tab đang phát tiếng hoặc đã từng phát tiếng, nên đang đọc báo vẫn vặn nhỏ nhạc được mà không cần đổi tab. Mỗi thanh ghi tên của tab để dễ phân biệt.
 - Bấm **hình cái loa** để tắt tiếng, bấm lần nữa để về mức cũ.
-- Biểu tượng hiện số (ví dụ `30%`) khi tab đang bị vặn nhỏ, để khỏi thắc mắc sao tab này bé tiếng.
+
+<img src="docs/toolbar.png" width="740" alt="Thanh công cụ Chrome ở ba tab: Twitch hiện 31%, Dân trí hiện 100, Facebook hiện Tắt">
 
 ## Tab nhớ mức tiếng thế nào
 
@@ -52,7 +54,7 @@ Tiện ích **không gửi dữ liệu nào ra ngoài**.
 |---|---|
 | `src/page.js` | Chạy trong trang, vặn tiếng của `<video>`, `<audio>` và Web Audio (cách game trên web phát tiếng). |
 | `src/content.js` | Hỏi `background.js` tab này để mức nào, báo cho `page.js`. Ghi mức đó vào `sessionStorage` của trang, vì Chrome giữ riêng phần này cho từng tab và trả lại khi mở lại tab. |
-| `src/background.js` | Quyết định mức bắt đầu của tab, hiện số trên biểu tượng. |
+| `src/background.js` | Quyết định mức bắt đầu của tab, hiện số trên biểu tượng, nạp script vào những tab đã mở từ trước khi cài hoặc cập nhật. |
 | `popup/` | Bảng thanh kéo. |
 
 `npm test` mở Chromium thật, kéo thanh trong popup thật rồi **đo tiếng tab phát ra**. Cần cài trước: `npm install --no-save playwright && npx playwright install chromium`.

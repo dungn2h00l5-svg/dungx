@@ -45,7 +45,6 @@ function addSlider(section, tab, session) {
     loudLevel = level || loudLevel;
     draw();
   });
-  if (!session[key]) wake(tab.id);
 
   const row = template.content.firstElementChild.cloneNode(true);
   const [icon, name, output, button, slider] = row.children;
@@ -105,20 +104,6 @@ function digits(number) {
     cell.textContent = digit;
     return cell;
   });
-}
-
-/**
- * A tab without a level was open before the extension was installed or switched
- * back on, so it does not have our scripts yet. Once loaded they ask for a
- * level, and the slider follows.
- */
-function wake(tabId) {
-  const target = { tabId, allFrames: true };
-  for (const { js, world } of chrome.runtime.getManifest().content_scripts) {
-    chrome.scripting
-      .executeScript({ target, files: js, world, injectImmediately: true })
-      .catch(() => {}); // pages Chrome keeps closed to extensions, e.g. its web store
-  }
 }
 
 /** Most common strong colour of an icon; a grey if the icon has none. */

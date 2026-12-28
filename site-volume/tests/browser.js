@@ -150,6 +150,13 @@ export async function launch({ port, installed = true, profile = '', args = [], 
       });
     },
 
+    /** The number the toolbar icon shows for the tab called `title`. */
+    number: (title) =>
+      browser.inExtension(async (title) => {
+        const tab = (await chrome.tabs.query({})).find((tab) => tab.title === title);
+        return chrome.action.getBadgeText({ tabId: tab.id });
+      }, title),
+
     /** Clicks the toolbar icon while `page` is the visible tab. */
     async popup(page) {
       await page.bringToFront();

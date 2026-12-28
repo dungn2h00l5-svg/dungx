@@ -9,8 +9,8 @@
 //   chrome.storage.local: the last level dragged on each site, for next time
 //     "youtube.com": { level: 30, muted: false }     (no entry means 100%)
 
-// `var`, because the popup may load this file into a page a second time and a
-// repeated `const` is an error.
+// `var`, because background.js may load this file into a page a second time and
+// a repeated `const` is an error.
 var FULL = { level: 100, muted: false };
 
 function isFull({ level, muted }) {

@@ -8,7 +8,7 @@
 // keeps working and never fights with ours.
 (() => {
   const RUNNING = Symbol.for('site-volume');
-  if (window[RUNNING]) return; // the popup may inject this file again
+  if (window[RUNNING]) return; // background.js may load this file again
   Object.defineProperty(window, RUNNING, { value: true });
 
   // Our own copies: some pages replace these with versions of their own.

@@ -91,29 +91,49 @@ test('the speaker button mutes and brings the level back', async () => {
   assert.deepEqual((await popup.read()).current, [['a.test', '80%']], 'dragging unmutes');
 });
 
-test('the toolbar icon shows the level, and nothing at 100%', async () => {
+test('the toolbar icon shows the level of every tab, without a click', async () => {
   const page = await browser.open(site.url('a.test', '/silent'));
-  const badge = () =>
-    browser.inExtension(async () => {
-      const [tab] = await chrome.tabs.query({ active: true });
-      return chrome.action.getBadgeText({ tabId: tab.id });
-    });
-  assert.equal(await badge(), '');
+  await sleep(200);
+  assert.equal(await browser.number('a.test'), '100');
   const popup = await browser.popup(page);
-  await popup.drag('a.test', 30);
-  assert.equal(await badge(), '30%');
+  await popup.drag('a.test', 31);
+  assert.equal(await browser.number('a.test'), '31%');
   await popup.clickSpeaker('a.test');
-  assert.equal(await badge(), 'Tắt');
+  assert.equal(await browser.number('a.test'), 'Tắt');
+  await popup.close();
+
+  await browser.open(site.url('a.test', '/silent?title=neighbour'));
+  await sleep(200);
+  assert.equal(await browser.number('neighbour'), '100');
   await page.reload();
   await sleep(200);
-  assert.equal(await badge(), 'Tắt', 'still there after a reload');
+  assert.equal(await browser.number('a.test'), 'Tắt', 'after a reload');
+  await page.goto(site.url('b.test', '/silent'));
+  await sleep(200);
+  assert.equal(await browser.number('b.test'), '100', 'another site in the same tab');
+  await page.evaluate(() => void setTimeout(() => history.back()));
+  await sleep(500);
+  assert.equal(await browser.number('a.test'), 'Tắt', 'back again');
+});
+
+test('a site back at 100% is not remembered', async () => {
+  const page = await browser.open(site.url('a.test', '/silent'));
+  const popup = await browser.popup(page);
+  await popup.drag('a.test', 30);
+  assert.deepEqual(await browser.saved(), { 'a.test': { level: 30, muted: false } });
   await popup.drag('a.test', 100);
-  assert.equal(await badge(), '');
-  assert.deepEqual(await browser.saved(), {}, 'nothing to remember at 100%');
+  assert.deepEqual(await browser.saved(), {});
 });
 
 test('explains itself on pages without a slider', async () => {
-  const page = await browser.open('chrome://version');
+  const page = await browser.open(site.url('a.test', '/silent'));
+  await sleep(200);
+  await page.goto('chrome://version');
+  const number = await browser.inExtension(async () => {
+    const [tab] = await chrome.tabs.query({ active: true });
+    return chrome.action.getBadgeText({ tabId: tab.id });
+  });
+  assert.equal(number, '', 'the number of the page before is gone');
   const popup = await browser.popup(page);
   assert.deepEqual(await popup.read(), { current: [], others: [], notes: ['current', 'others'] });
 });

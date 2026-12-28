@@ -132,12 +132,16 @@ test('tabs that are open while the extension is installed, and later updated', a
     const two = await late.open(site.url('a.test', '/tag?title=two'));
     const full = await late.loudness(one);
     await late.install();
+    await sleep(300);
+    assert.deepEqual([await late.number('one'), await late.number('two')], ['100', '100'], 'without a click');
     let popup = await late.popup(one);
     await popup.drag('one', 20);
     await popup.close();
     assertRatio((await late.loudness(one)) / full, 0.04, 'turned down after installing');
 
     await late.install(); // the same folder again, like the reload button in Chrome
+    await sleep(300);
+    assert.deepEqual([await late.number('one'), await late.number('two')], ['20%', '100'], 'after the update');
     popup = await late.popup(two);
     await popup.drag('two', 50);
     assert.deepEqual(await popup.read(), { current: [['two', '50%']], others: [['one', '20%']], notes: [] });

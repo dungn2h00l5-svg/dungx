@@ -1,7 +1,7 @@
 // Runs next to the page (isolated world). Finds out how loud this tab should be
 // and hands it to page.js, which has no access to chrome.*.
 (() => {
-  if (globalThis.siteVolumeRunning) return; // the popup may inject this file again
+  if (globalThis.siteVolumeRunning) return; // background.js may load this file again
   globalThis.siteVolumeRunning = true;
 
   // An embedded frame follows the page it is embedded in: a YouTube video

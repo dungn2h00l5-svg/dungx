@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <title>Âm lượng từng trang</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <section id="current">
+    <h1>Trang đang xem</h1>
+    <p class="note">
+      Không chỉnh được tiếng ở trang này. Mở một trang web, ví dụ youtube.com,
+      rồi bấm lại vào biểu tượng.
+    </p>
+  </section>
+
+  <section id="others">
+    <h2>Trang khác</h2>
+    <p class="note">Khi tab khác phát tiếng, thanh kéo của trang đó hiện ở đây.</p>
+  </section>
+
+  <template>
+    <div class="row">
+      <img alt="" width="16" height="16">
+      <span class="site"></span>
+      <output aria-hidden="true"></output>
+      <button type="button">
+        <svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true">
+          <path class="cone" d="M3 7.8v4.4h2.9L10 15.6V4.4L5.9 7.8z" />
+          <path class="waves" d="M12.9 7.4a3.7 3.7 0 0 1 0 5.2M15.2 5.1a7 7 0 0 1 0 9.8" />
+          <path class="cross" d="m13 8 4 4m0-4-4 4" />
+        </svg>
+      </button>
+      <input type="range" min="0" max="100">
+    </div>
+  </template>
+
+  <script src="../src/site.js"></script>
+  <script src="popup.js"></script>
+</body>
+</html>

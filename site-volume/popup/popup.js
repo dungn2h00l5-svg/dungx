@@ -1,38 +1,51 @@
 const current = document.getElementById('current');
 const others = document.getElementById('others');
 const template = document.querySelector('template');
-const shown = new Set(); // sites that already have a slider
+const sliders = new Map(); // key of the tab's level -> function that shows a level
 
 start();
 
 async function start() {
-  const [[active], tabs, saved] = await Promise.all([
+  const [[active], tabs, session] = await Promise.all([
     chrome.tabs.query({ active: true, currentWindow: true }),
     chrome.tabs.query({}),
-    chrome.storage.local.get(),
+    chrome.storage.session.get(),
   ]);
+  const about = (kind, tab) => session[tabKey(kind, tab.id, siteOf(tab.url))];
 
-  addSlider(current, active, saved);
-  // Sites playing sound now come first, then open sites adjusted earlier. The
-  // latter may be silent only because their slider is at 0.
-  for (const tab of tabs) if (tab.audible) addSlider(others, tab, saved);
-  for (const tab of tabs) if (siteOf(tab.url) in saved) addSlider(others, tab, saved);
+  addSlider(current, active, session);
+  // Tabs playing sound now come first. Then the ones that did earlier, or that
+  // are turned down and may be silent only because of that.
+  for (const tab of tabs) if (tab.audible) addSlider(others, tab, session);
+  for (const tab of tabs) {
+    if (about('heard', tab) || !isFull(about('level', tab) ?? FULL)) addSlider(others, tab, session);
+  }
 
   chrome.tabs.onUpdated.addListener(async (tabId, change, tab) => {
-    if (change.audible) addSlider(others, tab, await chrome.storage.local.get());
+    if (change.audible) addSlider(others, tab, await chrome.storage.session.get());
+  });
+  chrome.storage.session.onChanged.addListener((changes) => {
+    for (const [key, show] of sliders) if (changes[key]?.newValue) show(changes[key].newValue);
   });
 }
 
-function addSlider(section, tab, saved) {
+function addSlider(section, tab, session) {
   const site = siteOf(tab.url);
-  if (!site) return;
-  wake(tab.id);
-  if (shown.has(site)) return;
-  shown.add(site);
+  const key = tabKey('level', tab.id, site);
+  if (!site || sliders.has(key)) return;
 
-  let { level, muted } = saved[site] || FULL;
+  let { level, muted } = session[key] ?? FULL;
   let loudLevel = level || 100; // where the speaker button returns to from 0%
+  let touched = false;
   let saving;
+
+  sliders.set(key, (value) => {
+    if (touched) return; // our own changes coming back, older than the slider
+    ({ level, muted } = value);
+    loudLevel = level || loudLevel;
+    draw();
+  });
+  if (!session[key]) wake(tab.id);
 
   const row = template.content.firstElementChild.cloneNode(true);
   const [icon, name, output, button, slider] = row.children;
@@ -44,16 +57,20 @@ function addSlider(section, tab, saved) {
     slider.setAttribute('aria-valuetext', muted ? 'Đang tắt tiếng' : `${level}%`);
     output.replaceChildren(...(muted ? ['Tắt'] : [...digits(level), '%']));
     button.title = muted || level === 0 ? 'Bật lại tiếng' : 'Tắt tiếng';
-    button.setAttribute('aria-label', `${button.title} ${site}`);
+    button.setAttribute('aria-label', `${button.title} ${tab.title}`);
   }
 
   function save() {
-    // Dragging fires dozens of times a second and every open page hears each
-    // save, so batch them; 40 ms is still too short to notice.
+    touched = true;
+    // Dragging fires dozens of times a second, so batch it; 40 ms is still too
+    // short to notice.
     saving ??= setTimeout(() => {
       saving = undefined;
-      if (level === 100 && !muted) chrome.storage.local.remove(site);
-      else chrome.storage.local.set({ [site]: { level, muted } });
+      const value = { level, muted };
+      chrome.tabs.sendMessage(tab.id, value).catch(() => {}); // asleep: it asks when it wakes up
+      chrome.storage.session.set({ [key]: value });
+      if (isFull(value)) chrome.storage.local.remove(site);
+      else chrome.storage.local.set({ [site]: value });
     }, 40);
   }
 
@@ -73,8 +90,9 @@ function addSlider(section, tab, saved) {
     save();
   });
 
-  name.textContent = name.title = site;
-  slider.setAttribute('aria-label', `Âm lượng ${site}`);
+  name.textContent = tab.title;
+  name.title = `${tab.title}\n${site}`;
+  slider.setAttribute('aria-label', `Âm lượng ${tab.title}`);
   icon.addEventListener('load', () => row.style.setProperty('--site', mainColour(icon)));
   icon.src = chrome.runtime.getURL(`_favicon/?size=32&pageUrl=${encodeURIComponent(tab.url)}`);
   draw();
@@ -90,8 +108,9 @@ function digits(number) {
 }
 
 /**
- * Tabs that were open before the extension was installed or switched back on
- * do not have its scripts yet. Loading them again elsewhere does nothing.
+ * A tab without a level was open before the extension was installed or switched
+ * back on, so it does not have our scripts yet. Once loaded they ask for a
+ * level, and the slider follows.
  */
 function wake(tabId) {
   const target = { tabId, allFrames: true };

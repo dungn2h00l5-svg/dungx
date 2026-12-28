@@ -1,7 +1,7 @@
 // Pages that make sound with Web Audio, as most browser games do.
 import assert from 'node:assert/strict';
 import { after, afterEach, before, test } from 'node:test';
-import { checkSlider, launch, serve } from './browser.js';
+import { assertSilent, checkSlider, launch, serve } from './browser.js';
 
 const PAGES = {
   '/oscillator': `<script>
@@ -34,7 +34,6 @@ let browser;
 before(async () => {
   site = await serve(PAGES);
   browser = await launch({ port: site.port });
-  await browser.install();
 });
 afterEach(() => browser.reset());
 after(async () => {
@@ -52,7 +51,7 @@ test('connect and disconnect behave as the page expects', async () => {
   assert.ok(await page.evaluate(() => returned === context.destination));
 
   await page.evaluate(() => tone.disconnect(context.destination));
-  assert.equal(await browser.loudness(page), 0);
+  assertSilent(await browser.loudness(page), 'disconnected');
   const error = await page.evaluate(() => {
     try {
       tone.disconnect(context.destination);
@@ -67,9 +66,9 @@ test('connect and disconnect behave as the page expects', async () => {
 });
 
 test('sound rendered to memory is left alone', async () => {
-  await browser.inExtension(() => chrome.storage.local.set({ 'a.test': { level: 0, muted: false } }));
+  await browser.save({ 'a.test': { level: 0, muted: false } });
   const page = await browser.open(site.url('a.test', '/oscillator'));
-  assert.equal(await browser.loudness(page), 0);
+  assertSilent(await browser.loudness(page), 'the page at 0%');
   const peak = await page.evaluate(async () => {
     const offline = new OfflineAudioContext(1, 4800, 48000);
     const tone = new OscillatorNode(offline);

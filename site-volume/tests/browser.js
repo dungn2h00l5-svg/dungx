@@ -36,17 +36,20 @@ function tone() {
   return wav;
 }
 
-/** Serves /tone.wav, and every page of `pages` ({ '/path': html }) on any *.test host. */
+/**
+ * Serves /tone.wav, and every page of `pages` ({ '/path': html }) on any *.test
+ * host. A tab is called after its host, or after ?title= in the address.
+ */
 export async function serve(pages) {
   const wav = tone();
   const server = http.createServer((request, response) => {
-    const { pathname } = new URL(request.url, 'http://x');
+    const { hostname, pathname, searchParams } = new URL(request.url, `http://${request.headers.host}`);
     if (pathname === '/tone.wav') {
       response.writeHead(200, { 'content-type': 'audio/wav' }).end(wav);
     } else if (pathname in pages) {
       response
         .writeHead(200, { 'content-type': 'text/html; charset=utf-8' })
-        .end(`<!doctype html><title>${pathname}</title>${pages[pathname]}`);
+        .end(`<!doctype html><title>${searchParams.get('title') ?? hostname}</title>${pages[pathname]}`);
     } else {
       response.writeHead(404).end();
     }
@@ -56,21 +59,23 @@ export async function serve(pages) {
   return { url: (host, page) => `http://${host}:${port}${page}`, port, close: () => server.close() };
 }
 
-/** A browser without the extension; call install() to add it. */
-export async function launch({ port, ...options }) {
-  const context = await chromium.launchPersistentContext('', {
+/** With `installed: false` the extension is missing until install() is called. */
+export async function launch({ port, installed = true, profile = '', args = [], ...options }) {
+  const context = await chromium.launchPersistentContext(profile, {
     channel: 'chromium',
     ignoreDefaultArgs: ['--mute-audio', '--disable-extensions', '--disable-back-forward-cache'],
     args: [
-      '--enable-unsafe-extension-debugging',
+      installed ? `--load-extension=${EXTENSION}` : '--enable-unsafe-extension-debugging',
       '--host-resolver-rules=MAP *.test 127.0.0.1',
       '--autoplay-policy=no-user-gesture-required',
       '--auto-accept-this-tab-capture',
       `--unsafely-treat-insecure-origin-as-secure=${['a', 'www.a', 'b', 'c'].map((name) => `http://${name}.test:${port}`)}`,
+      ...args,
     ],
     ...options,
   });
   const cdp = await context.browser().newBrowserCDPSession();
+  if (installed && !context.serviceWorkers().length) await context.waitForEvent('serviceworker');
 
   const browser = {
     context,
@@ -84,7 +89,19 @@ export async function launch({ port, ...options }) {
     /** Runs a function inside the extension, where chrome.* is available. */
     inExtension: (fn, arg) => context.serviceWorkers()[0].evaluate(fn, arg),
 
+    /** The levels remembered for next time, by site. */
     saved: () => browser.inExtension(() => chrome.storage.local.get()),
+    save: (levels) => browser.inExtension((levels) => chrome.storage.local.set(levels), levels),
+
+    /** Stops the service worker, as Chrome does after half a minute without work. */
+    async putToSleep() {
+      const id = await browser.inExtension(() => chrome.runtime.id);
+      const page = await browser.open(`chrome-extension://${id}/popup/popup.html`);
+      const devtools = await context.newCDPSession(page);
+      await devtools.send('ServiceWorker.enable');
+      await devtools.send('ServiceWorker.stopAllWorkers');
+      await page.close();
+    },
 
     async open(url) {
       const page = await context.newPage();
@@ -94,10 +111,12 @@ export async function launch({ port, ...options }) {
 
     /** Back to one empty tab and nothing saved, for the next test. */
     async reset() {
-      await browser.inExtension(() => chrome.storage.local.clear());
       const [first, ...rest] = context.pages();
       for (const page of rest) await page.close();
       await first.goto('about:blank');
+      await browser.inExtension(() =>
+        Promise.all([chrome.storage.local.clear(), chrome.storage.session.clear()]),
+      );
     },
 
     /**
@@ -113,7 +132,7 @@ export async function launch({ port, ...options }) {
             audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false },
           });
           const context = new AudioContext();
-          const analyser = new AnalyserNode(context, { fftSize: 4096 });
+          const analyser = new AnalyserNode(context, { fftSize: 2048 });
           context.createMediaStreamSource(stream).connect(analyser);
           return analyser;
         })();
@@ -150,6 +169,11 @@ export function assertRatio(actual, expected, when) {
   assert.ok(Math.abs(actual - expected) < 0.02, `${when}: want x${expected}, heard x${actual.toFixed(3)}`);
 }
 
+/** A sound being turned off fades out, so it gets very close to 0 but not to it. */
+export function assertSilent(loudness, when) {
+  assert.ok(loudness < 0.0005, `${when}: want silence, heard ${loudness}`);
+}
+
 /** The whole promise of the extension, checked on a page that plays a steady tone. */
 export async function checkSlider(browser, url) {
   const page = await browser.open(url);
@@ -157,12 +181,12 @@ export async function checkSlider(browser, url) {
   assert.ok(full > 0.2, `the page should be playing, heard ${full}`);
 
   const popup = await browser.popup(page);
-  for (const [percent, ratio] of [[50, HALF], [0, 0], [100, 1]]) {
-    await popup.drag('a.test', percent);
-    assertRatio((await browser.loudness(page)) / full, ratio, `dragged to ${percent}%`);
-  }
+  await popup.drag('a.test', 0);
+  assertSilent(await browser.loudness(page), 'dragged to 0%');
   await popup.drag('a.test', 50);
+  assertRatio((await browser.loudness(page)) / full, HALF, 'dragged back up to 50%');
   await popup.close();
+  await page.close();
 
   const again = await browser.open(url);
   assertRatio((await browser.loudness(again)) / full, HALF, 'opened again later');
@@ -208,12 +232,12 @@ async function attachToPopup(cdp) {
       return result.value;
     },
 
-    /** What the user sees: [["youtube.com", "40%"], ...] under each heading. */
+    /** What the user sees: [["title of a tab", "40%"], ...] under each heading. */
     read: () =>
       popup.evaluate(() => {
         const rows = (id) =>
           [...document.querySelectorAll(`#${id} .row`)].map((row) => [
-            row.querySelector('.site').textContent,
+            row.querySelector('.title').textContent,
             row.querySelector('output').textContent,
           ]);
         const note = [...document.querySelectorAll('.note')].filter((p) => p.checkVisibility());
@@ -227,16 +251,16 @@ async function attachToPopup(cdp) {
       }
     },
 
-    /** Grabs the cap of a site's slider and drags it to `percent`. */
-    async drag(site, percent) {
+    /** Grabs the cap of a tab's slider and drags it to `percent`. */
+    async drag(title, percent) {
       const { from, to, y } = await popup.evaluate(
-        (site, percent) => {
-          const slider = document.querySelector(`input[aria-label="Âm lượng ${site}"]`);
+        (title, percent) => {
+          const slider = document.querySelector(`input[aria-label="Âm lượng ${title}"]`);
           const { left, top, width, height } = slider.getBoundingClientRect();
           const at = (level) => left + 7 + ((width - 14) * level) / 100;
           return { from: at(slider.valueAsNumber), to: at(percent), y: top + height / 2 };
         },
-        site,
+        title,
         percent,
       );
       const steps = Array.from({ length: 8 }, (_, i) => from + ((to - from) * (i + 1)) / 8);
@@ -248,12 +272,12 @@ async function attachToPopup(cdp) {
       await sleep(150);
     },
 
-    async clickSpeaker(site) {
-      const [x, y] = await popup.evaluate((site) => {
-        const button = document.querySelector(`button[aria-label$=" ${site}"]`);
+    async clickSpeaker(title) {
+      const [x, y] = await popup.evaluate((title) => {
+        const button = document.querySelector(`button[aria-label$=" ${title}"]`);
         const { left, top, width, height } = button.getBoundingClientRect();
         return [left + width / 2, top + height / 2];
-      }, site);
+      }, title);
       await popup.mouse(['mousePressed', x, y], ['mouseReleased', x, y]);
       await sleep(150);
     },

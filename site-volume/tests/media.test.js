@@ -1,7 +1,7 @@
 // Pages that play sound with <video> or <audio>.
 import assert from 'node:assert/strict';
 import { after, afterEach, before, test } from 'node:test';
-import { HALF, assertRatio, checkSlider, launch, serve, sleep } from './browser.js';
+import { HALF, assertRatio, assertSilent, checkSlider, launch, serve, sleep } from './browser.js';
 
 const PAGES = {
   '/tag': '<audio id="a" src="/tone.wav" loop autoplay controls></audio>',
@@ -19,7 +19,6 @@ let browser;
 before(async () => {
   site = await serve(PAGES);
   browser = await launch({ port: site.port });
-  await browser.install();
 });
 afterEach(() => browser.reset());
 after(async () => {
@@ -51,7 +50,7 @@ test("the page's own volume slider keeps working on top of ours", async () => {
   await page.evaluate(() => (events.length = 0, (a.volume = 0.7)));
   await sleep(100);
   assert.deepEqual(await page.evaluate(() => events), [0.7]);
-  assert.equal(await browser.loudness(page), 0);
+  assertSilent(await browser.loudness(page), 'still muted by us');
 });
 
 test('a wrong volume from the page fails the way it does without us', async () => {

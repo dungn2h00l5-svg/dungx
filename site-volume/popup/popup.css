@@ -62,8 +62,8 @@ h2 {
   display: none;
 }
 
-/* One site, one mixer channel. --site is read from the site's own icon, so the
-   YouTube channel is red, the Facebook one blue. */
+/* One tab, one mixer channel. --site is read from the site's own icon, so the
+   YouTube channels are red, the Facebook ones blue. */
 .row {
   --site: #8b8b8b;
   --fill: light-dark(
@@ -93,7 +93,7 @@ h2 {
   justify-self: center;
 }
 
-.site {
+.title {
   overflow: hidden;
   font-size: 14px;
   font-weight: 600;

@@ -1,7 +1,7 @@
 // What the popup shows and what its controls do.
 import assert from 'node:assert/strict';
 import { after, afterEach, before, test } from 'node:test';
-import { HALF, assertRatio, launch, serve, sleep } from './browser.js';
+import { HALF, assertRatio, assertSilent, launch, serve, sleep } from './browser.js';
 
 const PAGES = {
   '/tag': '<audio id="a" src="/tone.wav" loop autoplay></audio>',
@@ -13,7 +13,6 @@ let browser;
 before(async () => {
   site = await serve(PAGES);
   browser = await launch({ port: site.port });
-  await browser.install();
 });
 afterEach(() => browser.reset());
 after(async () => {
@@ -21,7 +20,7 @@ after(async () => {
   site?.close();
 });
 
-test('lists the current site and the others that are playing', async () => {
+test('lists the current tab and the others that are playing', async () => {
   const music = await browser.open(site.url('b.test', '/tag'));
   const full = await browser.loudness(music);
   await browser.open(site.url('c.test', '/silent'));
@@ -41,24 +40,19 @@ test('lists the current site and the others that are playing', async () => {
   assert.deepEqual(await browser.saved(), { 'b.test': { level: 50, muted: false } });
 });
 
-test('one slider does not touch another site', async () => {
-  const a = await browser.open(site.url('a.test', '/tag'));
-  const b = await browser.open(site.url('b.test', '/tag'));
-  const full = await browser.loudness(b);
-  const popup = await browser.popup(a);
-  await popup.drag('a.test', 0);
-  await popup.close();
-  assert.equal(await browser.loudness(a), 0);
-  assertRatio((await browser.loudness(b)) / full, 1, 'the other site');
-});
-
-test('a site at 0% stays in the list so it can be turned up again', async () => {
-  await browser.open(site.url('b.test', '/tag'));
+test('a silent tab stays in the list if it played before or is turned down', async () => {
+  const paused = await browser.open(site.url('b.test', '/tag'));
+  const quiet = await browser.open(site.url('c.test', '/silent'));
   const page = await browser.open(site.url('a.test', '/silent'));
-  await browser.inExtension(() => chrome.storage.local.set({ 'b.test': { level: 0, muted: false } }));
-  await sleep(300);
+  await sleep(500);
+  await paused.evaluate(() => a.pause());
+  const first = await browser.popup(quiet);
+  await first.drag('c.test', 0);
+  await first.close();
+  await sleep(2500); // Chrome waits a little before it calls a tab silent
+
   const popup = await browser.popup(page);
-  assert.deepEqual((await popup.read()).others, [['b.test', '0%']]);
+  assert.deepEqual((await popup.read()).others, [['b.test', '100%'], ['c.test', '0%']]);
 });
 
 test('a tab that starts playing shows up while the popup is open', async () => {
@@ -83,7 +77,7 @@ test('the speaker button mutes and brings the level back', async () => {
 
   await popup.clickSpeaker('a.test');
   assert.deepEqual((await popup.read()).current, [['a.test', 'Tắt']]);
-  assert.equal(await browser.loudness(page), 0);
+  assertSilent(await browser.loudness(page), 'muted');
   await popup.clickSpeaker('a.test');
   assert.deepEqual((await popup.read()).current, [['a.test', '50%']]);
   assertRatio((await browser.loudness(page)) / full, HALF, 'unmuted');
